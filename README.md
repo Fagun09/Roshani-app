@@ -1,173 +1,138 @@
-# Roshani Technologies – Official Website
+# Roshani Technologies – Multi-Role Mobile Application & LMS Platform
 
 **Engineering Ideas Into Reality.**
 
-A modern, responsive website developed for **Roshani Technologies Pvt. Ltd.**, designed to showcase the company's engineering training programmes, technical services, design capabilities and professional offerings.
+An enterprise, multi-role mobile application and Learning Management System (LMS) developed for **Roshani Technologies Pvt. Ltd.** (Vadodara, Gujarat). Built using React Native (Expo SDK 58), TypeScript, Node.js Express backend APIs, and connected directly to a Supabase PostgreSQL database.
 
-The website provides visitors with an organised platform to explore courses, understand services, view project demonstrations and connect with the company.
-
-## 🌐 Live Website
-
-https://roshani-vert.vercel.app/
-
-## ✨ Features
-
-- **Modern Landing Page:** Professional homepage with an engaging hero section and company introduction.
-- **Course Catalogue:** Organised collection of ten technical courses across Architecture, Civil and BIM, and Mechanical and Product Design.
-- **Course Discovery:** Search and category-based course browsing.
-- **Engineering Services:** Overview of software solutions, corporate training, technical consultancy and design services.
-- **Project Showcase:** Demonstrations of architectural modelling, structural modelling, BIM workflows and mechanical product design.
-- **Training Methodology:** Four-stage learning approach – Understand, Practise, Apply and Review.
-- **Corporate Enquiries:** Dedicated enquiry form for corporate training requirements.
-- **Contact Section:** Provides ways for visitors to connect with the company.
-- **Responsive Interface:** Designed to provide a consistent experience across desktop, tablet and mobile devices.
-- **Interactive UI:** Smooth animations, visual elements and intuitive navigation.
-
-## 📚 Courses Available
-
-The website features the following training programmes:
-
-### Architecture, Civil and BIM
-1. Autodesk AutoCAD
-2. Revit Architecture / Structure / MEP
-3. Trimble Tekla Structures
-4. Trimble SketchUp Pro
-5. Rhinoceros (Rhino 3D)
-6. Grasshopper
-
-### Mechanical and Product Design
-7. CATIA
-8. Autodesk Inventor Professional
-9. Programming with iLogic
-10. Autodesk Fusion 360
-
-## 🛠️ Technologies Used
-
-The project uses the following technologies and tools:
-
-- **Frontend:** React.js
-- **Build Tool:** Vite
-- **Styling:** Tailwind CSS
-- **Routing:** React Router
-- **Animations:** Framer Motion
-- **Icons:** Lucide React
-- **Version Control:** Git and GitHub
-- **Deployment:** Vercel
-
-*Note: Confirm the actual dependencies in `package.json` before treating this list as the final technology stack.*
-
-## 📂 Project Structure
-
-A typical project structure:
-
-```text
-Roshani/
-│
-├── public/
-│   └── assets/
-│
-├── src/
-│   ├── assets/
-│   ├── components/
-│   ├── pages/
-│   ├── sections/
-│   ├── styles/
-│   ├── App.jsx
-│   └── main.jsx
-│
-├── index.html
-├── package.json
-├── vite.config.js
-├── tailwind.config.js
-└── README.md
-```
-
-*The structure above is illustrative. Update it to match the actual repository.*
-
-## 🚀 Getting Started
-
-Follow these steps to run the project locally.
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Rudy2312/Roshani.git
-```
-
-### 2. Navigate to the Project Directory
-
-```bash
-cd Roshani
-```
-
-### 3. Install Dependencies
-
-```bash
-npm install
-```
-
-### 4. Start the Development Server
-
-```bash
-npm run dev
-```
-
-### 5. Open in Browser
-
-Visit the local URL displayed in your terminal, usually:
-
-```text
-http://localhost:5173
-```
-
-## 📦 Production Build
-
-To create an optimised production build:
-
-```bash
-npm run build
-```
-
-To preview the production build locally:
-
-```bash
-npm run preview
-```
-
-## ☁️ Deployment
-
-The website is deployed using **Vercel**.
-
-The deployment workflow can be connected to GitHub so that updates pushed to the configured branch can trigger new deployments.
-
-## 🎯 Project Objectives
-
-- Develop a professional online presence for Roshani Technologies.
-- Present engineering courses and services in an organised manner.
-- Improve accessibility of company information for students and professionals.
-- Provide an intuitive browsing and enquiry experience.
-- Create a responsive and visually consistent website.
-
-## 🔮 Future Enhancements
-
-- Admin dashboard for managing website content.
-- Database integration for course and enquiry management.
-- Student registration and authentication.
-- Online course and batch management.
-- Automated enquiry notifications.
-- Additional learning resources and student portal functionality.
-
-*These are potential future improvements and are not represented as currently implemented features.*
-
-## 👨‍💻 Development
-
-Developed as part of an internship project at **Roshani Technologies Pvt. Ltd.**
-
-**Project:** Roshani Technologies Website  
-**Category:** Web Development  
-**Deployment:** Vercel  
-**Repository:** GitHub
+**GitHub Repository:** [https://github.com/Fagun09/Roshani-app](https://github.com/Fagun09/Roshani-app)
 
 ---
 
-⭐ *Designed to connect engineering knowledge, technology and innovation.*
+## 🗄️ Connected Database & Backend Infrastructure
+
+- **Production Supabase Project URL:** `https://kcfiouejnkqlpqhexyih.supabase.co`
+- **PostgreSQL Database Host:** `db.kcfiouejnkqlpqhexyih.supabase.co:5432`
+- **Backend API Server:** Node.js HTTP/Express server running on `http://localhost:4000` (`server.js`) serving REST handlers under `/api/`.
+- **Mobile Frontend:** Expo Web / Android build running on `http://localhost:8081` (`mobile/`).
+
+---
+
+## 📱 Portals & Key Capabilities
+
+### 👑 1. Admin Portal Operations
+- **Live Dashboard Statistics:** Real-time metrics for enrolled students, faculty roster, active course catalogue, and corporate enquiries.
+- **Student Management:** Register and manage student accounts directly in the database.
+- **Faculty Credentials Management:** Generate Faculty Full Name, Email/Login ID, Password, and Assigned Course. Includes instant **Revoke / Delete Account** capability.
+- **Website CMS (Add & Delete Courses):** Create and publish new engineering courses or delete existing courses from the platform and website catalog.
+- **Portal Controls (System Switches):** System-wide toggles for Student Sign-ups, Maintenance Mode, Assignment Submissions, Material Downloads, Quizzes, Faculty Announcements, and Online Payments.
+- **Support Tickets & Help Desk:** Review help requests submitted by Faculty and Students, update ticket status (`Open`, `In Progress`, `Resolved`), and reach out directly with replies.
+
+### 👨‍🏫 2. Faculty Portal
+- **Batch Rosters & Live Classes:** View assigned batch strength, schedule live lectures, set meeting URLs, and start sessions.
+- **Study Materials Upload:** Upload learning resources in **any file format** (PDF, DOCX, PPTX, Images, CAD, ZIP) or attach external URL links (Google Drive, GitHub).
+- **Assignments & Course Assign:** Create course-specific assignments, set deadlines, and attach reference files/URLs.
+- **Student Submissions Review Queue:** Download and review student submitted files/URLs, enter grades, and leave feedback.
+- **Faculty Announcements:** Broadcast course announcements directly to student notification feeds.
+- **Help & Support Request Form:** Submit support tickets directly to the Admin Portal.
+
+### 🎓 3. Student Portal
+- **Learning Dashboard:** Track course progress, active tracks, pending assignment alerts, and fee payment dues.
+- **Browse & Enrol Courses:** Search and enrol in technical training programs (*AutoCAD*, *Revit BIM*, *CATIA*, *Tekla*, *Nav Nirman*, etc.).
+- **Live Classes & Study Materials:** Join scheduled live lectures via meeting links, and view/download study documents or external links.
+- **Assignment Submissions:** Submit project files in **all file formats** (PDF, DOCX, DWG, CAD, ZIP, Images) or attach external project links (Google Drive, GitHub, Figma).
+- **Quizzes & Certificates:** Attempt online assessments and view/download issued course completion certificates.
+- **Fee Payments:** Interactive fee breakdown (*Total*, *Paid*, *Due*) with online fee payment processing.
+- **Help & Support Form:** Submit help requests directly to the Admin Portal.
+
+---
+
+## 🛠️ Technology Stack
+
+- **Mobile Frontend:** React Native, Expo (SDK 58), TypeScript, React Navigation.
+- **Backend API:** Node.js, Express, JavaScript, CORS Middleware.
+- **Database:** Supabase PostgreSQL, `@supabase/supabase-js` client SDK.
+- **Asset & File Pickers:** `expo-document-picker`, `expo-image-picker`.
+- **Branding Palette:** `#18382B` (Roshani Deep Green), `#C96B50` (Terracotta Accent), `#F6F0E4` (Warm Cream).
+
+---
+
+## 📂 Project Structure
+
+```text
+Roshani-main/
+│
+├── mobile/                        # Expo React Native Mobile Application
+│   ├── src/
+│   │   ├── components/            # Header, Navigation, Dropdown
+│   │   ├── data/                  # Course catalog static dataset
+│   │   ├── screens/               # HomeScreen, CoursesScreen, ServicesScreen, ContactScreen, PortalScreen
+│   │   ├── services/              # api.ts (Central API Client), supabase.ts (Supabase DB Client)
+│   │   └── styles/                # theme.ts (Colors & Typography)
+│   ├── .env                       # Mobile environment variables (git-ignored)
+│   └── package.json
+│
+├── api/                           # Backend API endpoints (Vercel & Node serverless handlers)
+│   ├── auth.js                    # User login & registration
+│   ├── admin.js                   # Admin dashboard data, user roles & deletion
+│   ├── enquiries.js               # Corporate training enquiries
+│   ├── blogs.js                   # Articles and CMS posts
+│   └── _lib/                      # Database store & authentication helpers
+│
+├── .env                           # Backend environment variables (git-ignored)
+├── server.js                      # Local Node.js Express API server (Port 4000)
+├── supabase/
+│   └── schema.sql                 # Complete Supabase PostgreSQL DDL database schema
+└── README.md
+```
+
+---
+
+## ⚙️ Environment Variables Setup
+
+### 1. Root `.env` (Ignored by git):
+```env
+DATABASE_URL=postgresql://postgres:<your_password>@db.kcfiouejnkqlpqhexyih.supabase.co:5432/postgres
+POSTGRES_URL=postgresql://postgres:<your_password>@db.kcfiouejnkqlpqhexyih.supabase.co:5432/postgres
+SUPABASE_URL=https://kcfiouejnkqlpqhexyih.supabase.co
+SUPABASE_SECRET_KEY=<your_supabase_secret_key>
+SUPABASE_PUBLISHABLE_KEY=<your_supabase_publishable_key>
+AUTH_SECRET=roshani-technologies-session-secret-2026
+```
+
+### 2. Mobile `.env` (`mobile/.env` - Ignored by git):
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://kcfiouejnkqlpqhexyih.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=<your_supabase_publishable_key>
+```
+
+---
+
+## 🚀 Running the Project Locally
+
+### 1. Start the Backend API Server (Port 4000):
+Open a terminal in the project root directory:
+```bash
+npm start
+```
+*Outputs: `Roshani Technologies server running at http://localhost:4000`*
+
+### 2. Start the Mobile Expo Development Server:
+Open a second terminal window in the `mobile/` directory:
+```bash
+cd mobile
+npx expo start
+```
+* Press `w` to open the web browser preview at `http://localhost:8081`.
+* Scan the QR code using **Expo Go** on Android or press `a` for Android Emulator.
+
+---
+
+## 🔑 Default Portal Login Credentials
+
+- **Admin Portal:** `admin@roshani.net` / `Roshani@Admin2026`
+- **Faculty Portal:** `faculty@roshani.net` / `Roshani@Faculty2026`
+- **Student Portal:** `student@roshani.net` / `Roshani@Student2026`
+
+---
+
+⭐ *Designed and developed for Roshani Technologies Pvt. Ltd. — Shaping Tomorrow Through Precision Design & Engineering.*
