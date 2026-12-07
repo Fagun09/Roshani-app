@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Roshani Technologies",
+    "slug": "roshani-technologies",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#18382B"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.roshani.technologies.mobile"
+    },
+    "android": {
+      "package": "com.roshani.technologies.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#18382B",
+        "foregroundImage": "./assets/icon.png"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

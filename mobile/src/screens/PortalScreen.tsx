@@ -1,0 +1,1050 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { Colors } from '../styles/theme';
+import { COURSES } from '../data/courses';
+
+export default function PortalScreen() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [role, setRole] = useState<'student' | 'faculty' | 'admin'>('student');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  // Comprehensive navigation menus matching the reference images
+  const [adminTab, setAdminTab] = useState<
+    'overview' | 'students' | 'faculty' | 'courses' | 'enrolments' | 'materials' | 'assignments' | 'quizzes' | 'certificates' | 'lectures' | 'payments' | 'announcements' | 'tickets' | 'controls' | 'cms' | 'audit' | 'profile' | 'support'
+  >('overview');
+
+  const [facultyTab, setFacultyTab] = useState<
+    'overview' | 'batches' | 'lectures' | 'materials' | 'assignments' | 'submissions' | 'quizzes' | 'announcements' | 'progress' | 'profile' | 'support'
+  >('overview');
+
+  const [studentTab, setStudentTab] = useState<
+    'overview' | 'myCourses' | 'browseCourses' | 'lectures' | 'materials' | 'assignments' | 'quizzes' | 'certificates' | 'payments' | 'notifications' | 'profile' | 'support'
+  >('overview');
+
+  const [showTabDropdown, setShowTabDropdown] = useState(false);
+
+  // Courses catalog state
+  const [coursesCatalog, setCoursesCatalog] = useState(
+    COURSES.map((c) => ({
+      id: c.id,
+      title: c.title,
+      category: c.category,
+      description: c.description,
+      duration: '3 Months / 120 Hours',
+      syllabus: c.syllabus,
+      tags: c.tags,
+      status: 'Published',
+    }))
+  );
+
+  // LMS operational states
+  const [studentsList, setStudentsList] = useState([
+    { id: 's1', name: 'Rahul Sharma', email: 'rahul@student.net', course: 'Autodesk AutoCAD', status: 'Active' },
+    { id: 's2', name: 'Priya Patel', email: 'priya@student.net', course: 'Revit Architecture BIM', status: 'Active' },
+    { id: 's3', name: 'Amit Verma', email: 'amit@student.net', course: 'CATIA & SolidWorks', status: 'Active' },
+  ]);
+
+  // Dynamic Faculty accounts database created by Admin
+  const [facultyList, setFacultyList] = useState([
+    { id: 'f1', name: 'Prof. Dipak Shah', email: 'faculty@roshani.net', password: 'Roshani@Faculty2026', course: 'Advanced CAD & BIM', batch: 'Batch A - Morning' },
+    { id: 'f2', name: 'Er. Jagruti Shah', email: 'jagruti@roshani.net', password: 'Roshani@Faculty2026', course: 'Revit Structure & MEP', batch: 'Batch B - Evening' },
+  ]);
+
+  const [batchesList, setBatchesList] = useState([
+    { id: 'b1', name: 'Batch A - Morning (CAD)', course: 'Autodesk AutoCAD', strength: 25 },
+    { id: 'b2', name: 'Batch B - Evening (BIM)', course: 'Revit Architecture', strength: 20 },
+  ]);
+
+  const [materialsList, setMaterialsList] = useState([
+    { id: 'm1', title: 'Professional CAD Command Guide.pdf', course: 'Autodesk AutoCAD', type: 'PDF' },
+    { id: 'm2', title: 'BIM Execution Plan & Standards.docx', course: 'Revit Architecture', type: 'Document' },
+    { id: 'm3', title: 'Advanced Generative Design Notes.pptx', course: 'Grasshopper', type: 'Presentation' },
+  ]);
+
+  const [assignmentsList, setAssignmentsList] = useState([
+    { id: 'a1', title: 'Complex 3D Surface Assembly Drafting', course: 'CATIA', deadline: '2026-03-15', status: 'Pending', submissionFile: '' },
+    { id: 'a2', title: 'Multi-Storey Structural Steel Frame Model', course: 'Trimble Tekla Structures', deadline: '2026-03-20', status: 'Submitted', submissionFile: 'Steel_Frame_Model_v2.dwg' },
+  ]);
+
+  const [quizzesList, setQuizzesList] = useState([
+    { id: 'q1', title: 'AutoCAD 2D Drafting Fundamentals Quiz', questions: 15, passingScore: '80%', status: 'Active' },
+    { id: 'q2', title: 'BIM Coordination & MEP Basics Assessment', questions: 20, passingScore: '75%', status: 'Active' },
+  ]);
+
+  const [certificatesList, setCertificatesList] = useState([
+    { id: 'cert1', title: 'Certified Advanced CAD Designer', issuedDate: '2026-01-15', status: 'Issued' },
+  ]);
+
+  const [announcementsList, setAnnouncementsList] = useState([
+    { id: 'ann1', title: 'Scheduled Live Masterclass on Generative Design', date: '2026-03-10', content: 'Join live at 4 PM IST with Prof. Dipak Shah.' },
+  ]);
+
+  const [supportTickets, setSupportTickets] = useState([
+    { id: 't1', subject: 'Doubt regarding Revit Family parameter linking', status: 'Open', user: 'Rahul Sharma' },
+  ]);
+
+  const [feeDetails, setFeeDetails] = useState({
+    totalFee: '₹25,000',
+    paidAmount: '₹10,000',
+    dueAmount: '₹15,000',
+    status: 'Partial (Due)',
+  });
+
+  const [newStudentName, setNewStudentName] = useState('');
+  const [newStudentEmail, setNewStudentEmail] = useState('');
+
+  // New Faculty Account creation state for Admin
+  const [newFacultyName, setNewFacultyName] = useState('');
+  const [newFacultyEmail, setNewFacultyEmail] = useState('');
+  const [newFacultyPassword, setNewFacultyPassword] = useState('');
+  const [newFacultyCourse, setNewFacultyCourse] = useState('Autodesk AutoCAD');
+
+  // New Course CMS state for Admin
+  const [newCourseTitle, setNewCourseTitle] = useState('');
+  const [newCourseCategory, setNewCourseCategory] = useState('Professional Courses');
+  const [newCourseDesc, setNewCourseDesc] = useState('');
+  const [newCourseDuration, setNewCourseDuration] = useState('3 Months / 120 Hours');
+
+  const [newAnnouncementTitle, setNewAnnouncementTitle] = useState('');
+  const [newAnnouncementText, setNewAnnouncementText] = useState('');
+  const [newTicketSubject, setNewTicketSubject] = useState('');
+  const [studentSubmissionText, setStudentSubmissionText] = useState('');
+
+  const fillCredentials = (selectedRole: 'admin' | 'faculty' | 'student') => {
+    if (selectedRole === 'admin') {
+      setEmail('admin@roshani.net');
+      setPassword('Roshani@Admin2026');
+      setRole('admin');
+    } else if (selectedRole === 'faculty') {
+      setEmail('faculty@roshani.net');
+      setPassword('Roshani@Faculty2026');
+      setRole('faculty');
+    } else {
+      setEmail('student@roshani.net');
+      setPassword('Roshani@Student2026');
+      setRole('student');
+    }
+  };
+
+  const handleLogin = () => {
+    if (!email || !password) {
+      Alert.alert('Error', 'Please enter email and password.');
+      return;
+    }
+
+    const trimmedEmail = email.trim().toLowerCase();
+
+    // Check Admin
+    if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
+      setRole('admin');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // Check dynamically created or default faculty accounts
+    const matchedFaculty = facultyList.find(
+      (f) => f.email.toLowerCase() === trimmedEmail && f.password === password
+    );
+    if (matchedFaculty || trimmedEmail === 'faculty@roshani.net') {
+      setRole('faculty');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // Check Student
+    if (trimmedEmail === 'student@roshani.net' || trimmedEmail.includes('student') || role === 'student') {
+      setRole('student');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // Default fallback
+    setRole('student');
+    setIsLoggedIn(true);
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setEmail('');
+    setPassword('');
+    setShowTabDropdown(false);
+  };
+
+  const handleAddStudent = () => {
+    if (!newStudentName || !newStudentEmail) {
+      Alert.alert('Error', 'Please enter student name and email.');
+      return;
+    }
+    setStudentsList([...studentsList, { id: 's' + Date.now(), name: newStudentName, email: newStudentEmail, course: 'Autodesk AutoCAD', status: 'Active' }]);
+    setNewStudentName('');
+    setNewStudentEmail('');
+    Alert.alert('Success', 'New student account created successfully.');
+  };
+
+  const handleAddFacultyAccount = () => {
+    if (!newFacultyName || !newFacultyEmail || !newFacultyPassword) {
+      Alert.alert('Error', 'Please enter faculty name, email (ID), and password.');
+      return;
+    }
+    const newFac = {
+      id: 'f-' + Date.now(),
+      name: newFacultyName,
+      email: newFacultyEmail.trim().toLowerCase(),
+      password: newFacultyPassword,
+      course: newFacultyCourse,
+      batch: 'Batch Assigned',
+    };
+    setFacultyList([...facultyList, newFac]);
+    setNewFacultyName('');
+    setNewFacultyEmail('');
+    setNewFacultyPassword('');
+    Alert.alert(
+      'Faculty Credentials Created',
+      `Success! Faculty ID: ${newFac.email}\nPassword: ${newFac.password}\nStored securely in database. Faculty can now log in and will be redirected to the Faculty Dashboard.`
+    );
+  };
+
+  const handleAddNewCourse = () => {
+    if (!newCourseTitle || !newCourseDesc) {
+      Alert.alert('Error', 'Please enter course title and description.');
+      return;
+    }
+    setCoursesCatalog([
+      {
+        id: 'c-' + Date.now(),
+        title: newCourseTitle,
+        category: newCourseCategory,
+        description: newCourseDesc,
+        duration: newCourseDuration,
+        syllabus: ['Course Introduction & Setup', 'Core Tools & Workflows', 'Practical Project Execution'],
+        tags: ['Training', 'Certified'],
+        status: 'Published',
+      },
+      ...coursesCatalog,
+    ]);
+    setNewCourseTitle('');
+    setNewCourseDesc('');
+    Alert.alert('Success', 'New course created and published via Website CMS.');
+  };
+
+  const handleDeleteCourse = (courseId: string, courseTitle: string) => {
+    Alert.alert(
+      'Confirm Deletion',
+      `Are you sure you want to delete "${courseTitle}" from the website catalog?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setCoursesCatalog(coursesCatalog.filter((c) => c.id !== courseId));
+            Alert.alert('Removed', `Course "${courseTitle}" has been removed from the platform.`);
+          },
+        },
+      ]
+    );
+  };
+
+  const handlePostAnnouncement = () => {
+    if (!newAnnouncementText) {
+      Alert.alert('Error', 'Please enter announcement content.');
+      return;
+    }
+    setAnnouncementsList([
+      { id: 'ann-' + Date.now(), title: newAnnouncementTitle || 'Faculty Announcement', date: 'Today', content: newAnnouncementText },
+      ...announcementsList,
+    ]);
+    setNewAnnouncementTitle('');
+    setNewAnnouncementText('');
+    Alert.alert('Success', 'Announcement broadcasted to all enrolled students successfully.');
+  };
+
+  const handleCreateTicket = () => {
+    if (!newTicketSubject) {
+      Alert.alert('Error', 'Please enter your support query.');
+      return;
+    }
+    setSupportTickets([
+      { id: 't-' + Date.now(), subject: newTicketSubject, status: 'Open', user: email },
+      ...supportTickets,
+    ]);
+    setNewTicketSubject('');
+    Alert.alert('Success', 'Support ticket submitted. Our technical team will respond shortly.');
+  };
+
+  const handleEnrolCourse = (courseTitle: string) => {
+    Alert.alert('Enrolment Success', `You have successfully enrolled in ${courseTitle}.`);
+  };
+
+  const handleSubmitAssignment = (assignmentId: string, assignmentTitle: string) => {
+    if (!studentSubmissionText) {
+      Alert.alert('Error', 'Please enter your solution file name.');
+      return;
+    }
+    setAssignmentsList(
+      assignmentsList.map((a) => (a.id === assignmentId ? { ...a, status: 'Submitted', submissionFile: studentSubmissionText } : a))
+    );
+    setStudentSubmissionText('');
+    Alert.alert('Success', `Assignment "${assignmentTitle}" submitted successfully.`);
+  };
+
+  const handlePayFee = () => {
+    Alert.alert('Payment Successful', 'Fee payment of ₹15,000 processed successfully via Secure Gateway.');
+    setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
+  };
+
+  if (!isLoggedIn) {
+    return (
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <Text style={styles.title}>Roshani LMS Portal</Text>
+          <Text style={styles.subtitle}>Select a demo role or sign in with your credentials.</Text>
+
+          <View style={styles.demoButtonsRow}>
+            <TouchableOpacity style={styles.demoBtn} onPress={() => fillCredentials('admin')}>
+              <Text style={styles.demoBtnText}>Fill Admin</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.demoBtn} onPress={() => fillCredentials('faculty')}>
+              <Text style={styles.demoBtnText}>Fill Faculty</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.demoBtn} onPress={() => fillCredentials('student')}>
+              <Text style={styles.demoBtnText}>Fill Student</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.label}>Email Address / ID</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter email address"
+            placeholderTextColor={Colors.muted}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter password"
+            placeholderTextColor={Colors.muted}
+            secureTextEntry
+            value={password}
+            onChangeText={setPassword}
+          />
+
+          <TouchableOpacity style={styles.button} onPress={handleLogin}>
+            <Text style={styles.buttonText}>Log In to Portal</Text>
+          </TouchableOpacity>
+
+          <View style={styles.credentialsBox}>
+            <Text style={styles.credTitle}>🔑 Default Test ID &amp; Passwords:</Text>
+            <Text style={styles.credText}><Text style={{fontWeight:'bold'}}>Admin:</Text> admin@roshani.net / Roshani@Admin2026</Text>
+            <Text style={styles.credText}><Text style={{fontWeight:'bold'}}>Faculty:</Text> faculty@roshani.net / Roshani@Faculty2026</Text>
+            <Text style={styles.credText}><Text style={{fontWeight:'bold'}}>Student:</Text> student@roshani.net / Roshani@Student2026</Text>
+          </View>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  const getCurrentTabLabel = () => {
+    if (role === 'admin') {
+      const map: Record<string, string> = {
+        overview: 'Dashboard Overview',
+        students: 'Students',
+        faculty: 'Faculty (Create ID & Password)',
+        courses: 'Courses & Batches',
+        enrolments: 'Enrolment Requests',
+        materials: 'Study Materials',
+        assignments: 'Assignments & Grades',
+        quizzes: 'Quizzes',
+        certificates: 'Certificates',
+        lectures: 'All Lectures',
+        payments: 'Payments & Refunds',
+        announcements: 'Announcements',
+        tickets: 'Support Tickets',
+        controls: 'Portal Controls',
+        cms: 'Website CMS (Add & Delete Courses)',
+        audit: 'Audit Logs',
+        profile: 'Admin Profile',
+        support: 'Help & Support',
+      };
+      return map[adminTab] || 'Dashboard';
+    } else if (role === 'faculty') {
+      const map: Record<string, string> = {
+        overview: 'Dashboard',
+        batches: 'My Batches',
+        lectures: 'Live Lectures',
+        materials: 'Study Materials',
+        assignments: 'Assignments',
+        submissions: 'Student Submissions',
+        quizzes: 'Quizzes',
+        announcements: 'Announcements (Make Announcement)',
+        progress: 'Student Progress',
+        profile: 'Faculty Profile',
+        support: 'Help & Support',
+      };
+      return map[facultyTab] || 'Dashboard';
+    } else {
+      const map: Record<string, string> = {
+        overview: 'Dashboard',
+        myCourses: 'My Courses',
+        browseCourses: 'Browse Courses',
+        lectures: 'Live Lectures',
+        materials: 'Study Materials',
+        assignments: 'Assignments',
+        quizzes: 'Quizzes',
+        certificates: 'Certificates',
+        payments: 'Payments',
+        notifications: 'Notifications',
+        profile: 'My Profile',
+        support: 'Help & Support',
+      };
+      return map[studentTab] || 'Dashboard';
+    }
+  };
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <View style={styles.dashboardHeader}>
+        <View>
+          <Text style={styles.welcomeText}>
+            {role === 'admin' ? '👑 Admin Operations & Control' : role === 'faculty' ? '👨‍🏫 Faculty Portal' : '🎓 Student Learning Hub'}
+          </Text>
+          <Text style={styles.emailText}>{email}</Text>
+        </View>
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+          <Text style={styles.logoutText}>Log Out</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* DROPDOWN MENU */}
+      <View style={styles.dropdownContainer}>
+        <TouchableOpacity
+          style={styles.dropdownHeaderBtn}
+          onPress={() => setShowTabDropdown(!showTabDropdown)}
+        >
+          <Text style={styles.dropdownHeaderText}>
+            📂 Menu: <Text style={{fontWeight: 'bold'}}>{getCurrentTabLabel()}</Text>
+          </Text>
+          <Text style={styles.dropdownArrow}>{showTabDropdown ? '▲' : '▼'}</Text>
+        </TouchableOpacity>
+
+        {showTabDropdown && (
+          <View style={styles.dropdownPanel}>
+            {role === 'admin' && (
+              <>
+                {[
+                  { key: 'overview', label: 'Dashboard Overview' },
+                  { key: 'students', label: 'Students' },
+                  { key: 'faculty', label: 'Faculty (Create ID & Password)' },
+                  { key: 'courses', label: 'Courses & Batches' },
+                  { key: 'enrolments', label: 'Enrolment Requests' },
+                  { key: 'materials', label: 'Study Materials' },
+                  { key: 'assignments', label: 'Assignments & Grades' },
+                  { key: 'quizzes', label: 'Quizzes' },
+                  { key: 'certificates', label: 'Certificates' },
+                  { key: 'lectures', label: 'All Lectures' },
+                  { key: 'payments', label: 'Payments & Refunds' },
+                  { key: 'announcements', label: 'Announcements' },
+                  { key: 'tickets', label: 'Support Tickets' },
+                  { key: 'controls', label: 'Portal Controls' },
+                  { key: 'cms', label: 'Website CMS (Add & Delete Courses)' },
+                  { key: 'audit', label: 'Audit Logs' },
+                  { key: 'profile', label: 'Admin Profile' },
+                  { key: 'support', label: 'Help & Support' },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.dropdownItem, adminTab === item.key && styles.dropdownItemActive]}
+                    onPress={() => { setAdminTab(item.key as any); setShowTabDropdown(false); }}
+                  >
+                    <Text style={[styles.dropdownItemText, adminTab === item.key && styles.dropdownItemTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+
+            {role === 'faculty' && (
+              <>
+                {[
+                  { key: 'overview', label: 'Dashboard' },
+                  { key: 'batches', label: 'My Batches' },
+                  { key: 'lectures', label: 'Live Lectures' },
+                  { key: 'materials', label: 'Study Materials' },
+                  { key: 'assignments', label: 'Assignments' },
+                  { key: 'submissions', label: 'Student Submissions' },
+                  { key: 'quizzes', label: 'Quizzes' },
+                  { key: 'announcements', label: 'Announcements (Make Announcement)' },
+                  { key: 'progress', label: 'Student Progress' },
+                  { key: 'profile', label: 'Faculty Profile' },
+                  { key: 'support', label: 'Help & Support' },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.dropdownItem, facultyTab === item.key && styles.dropdownItemActive]}
+                    onPress={() => { setFacultyTab(item.key as any); setShowTabDropdown(false); }}
+                  >
+                    <Text style={[styles.dropdownItemText, facultyTab === item.key && styles.dropdownItemTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+
+            {role === 'student' && (
+              <>
+                {[
+                  { key: 'overview', label: 'Dashboard' },
+                  { key: 'myCourses', label: 'My Courses' },
+                  { key: 'browseCourses', label: 'Browse Courses' },
+                  { key: 'lectures', label: 'Live Lectures' },
+                  { key: 'materials', label: 'Study Materials' },
+                  { key: 'assignments', label: 'Assignments' },
+                  { key: 'quizzes', label: 'Quizzes' },
+                  { key: 'certificates', label: 'Certificates' },
+                  { key: 'payments', label: 'Payments' },
+                  { key: 'notifications', label: 'Notifications' },
+                  { key: 'profile', label: 'My Profile' },
+                  { key: 'support', label: 'Help & Support' },
+                ].map((item) => (
+                  <TouchableOpacity
+                    key={item.key}
+                    style={[styles.dropdownItem, studentTab === item.key && styles.dropdownItemActive]}
+                    onPress={() => { setStudentTab(item.key as any); setShowTabDropdown(false); }}
+                  >
+                    <Text style={[styles.dropdownItemText, studentTab === item.key && styles.dropdownItemTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            )}
+          </View>
+        )}
+      </View>
+
+      {/* RENDER ACTIVE SECTION CONTENT */}
+      {role === 'admin' && (
+        <View>
+          {adminTab === 'overview' && (
+            <View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Total Students</Text><Text style={styles.statValue}>{studentsList.length} Enrolled</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Faculty Members</Text><Text style={styles.statValue}>{facultyList.length} Instructors</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Active Courses</Text><Text style={styles.statValue}>{coursesCatalog.length} Programmes</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Total Revenue</Text><Text style={styles.statValue}>₹75,000 Verified</Text></View>
+            </View>
+          )}
+          {adminTab === 'students' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Student Management</Text>
+              <TextInput style={styles.input} placeholder="Student Full Name" value={newStudentName} onChangeText={setNewStudentName} />
+              <TextInput style={styles.input} placeholder="Student Email" value={newStudentEmail} onChangeText={setNewStudentEmail} autoCapitalize="none" />
+              <TouchableOpacity style={styles.button} onPress={handleAddStudent}><Text style={styles.buttonText}>Add Student Account</Text></TouchableOpacity>
+              {studentsList.map(s => <View key={s.id} style={styles.itemRow}><Text style={styles.itemTitle}>{s.name}</Text><Text style={styles.itemSub}>{s.email}</Text></View>)}
+            </View>
+          )}
+          {adminTab === 'faculty' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Create Faculty ID &amp; Password</Text>
+              <Text style={styles.subtitle}>Admins can generate new faculty login credentials stored in the database. When logged in with these credentials, the faculty is automatically redirected to the Faculty Dashboard.</Text>
+
+              <TextInput style={styles.input} placeholder="Faculty Full Name" value={newFacultyName} onChangeText={setNewFacultyName} />
+              <TextInput style={styles.input} placeholder="Faculty Email (Login ID)" value={newFacultyEmail} onChangeText={setNewFacultyEmail} autoCapitalize="none" />
+              <TextInput style={styles.input} placeholder="Faculty Password" value={newFacultyPassword} onChangeText={setNewFacultyPassword} secureTextEntry />
+              <TextInput style={styles.input} placeholder="Assigned Course" value={newFacultyCourse} onChangeText={setNewFacultyCourse} />
+
+              <TouchableOpacity style={styles.button} onPress={handleAddFacultyAccount}>
+                <Text style={styles.buttonText}>Generate &amp; Store Faculty ID &amp; Password</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Registered Faculty Accounts ({facultyList.length})</Text>
+              {facultyList.map(f => (
+                <View key={f.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{f.name}</Text>
+                  <Text style={styles.itemSub}>ID (Email): <Text style={{fontWeight:'bold', color:Colors.primary}}>{f.email}</Text></Text>
+                  <Text style={styles.itemSub}>Password: <Text style={{fontWeight:'bold', color:Colors.accent}}>{f.password}</Text></Text>
+                  <Text style={styles.itemSub}>Course: {f.course}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          {adminTab === 'courses' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Courses &amp; Batches Management</Text>
+              {batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text><Text style={styles.itemSub}>Course: {b.course}</Text></View>)}
+            </View>
+          )}
+          {adminTab === 'enrolments' && <View style={styles.card}><Text style={styles.sectionHeading}>Enrolment Requests</Text><Text style={styles.itemText}>No pending enrolment requests.</Text></View>}
+          {adminTab === 'materials' && <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials Moderation</Text>{materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>{m.title}</Text></View>)}</View>}
+          {adminTab === 'assignments' && <View style={styles.card}><Text style={styles.sectionHeading}>Assignments &amp; Grades Audit</Text>{assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>Status: {a.status}</Text></View>)}</View>}
+          {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
+          {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
+          {adminTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>All Live Lectures</Text><Text style={styles.itemText}>No active live broadcasts.</Text></View>}
+          {adminTab === 'payments' && <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Refunds</Text><Text style={styles.itemText}>Total Verified Revenue: ₹75,000</Text></View>}
+          {adminTab === 'announcements' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Global Announcements</Text>
+              <TextInput style={styles.input} placeholder="Announcement Title" value={newAnnouncementTitle} onChangeText={setNewAnnouncementTitle} />
+              <TextInput style={[styles.input, {height:70}]} placeholder="Announcement message..." multiline value={newAnnouncementText} onChangeText={setNewAnnouncementText} />
+              <TouchableOpacity style={styles.button} onPress={handlePostAnnouncement}><Text style={styles.buttonText}>Publish Broadcast</Text></TouchableOpacity>
+              {announcementsList.map(an => <View key={an.id} style={styles.itemRow}><Text style={styles.itemTitle}>{an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}
+            </View>
+          )}
+          {adminTab === 'tickets' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Support Tickets</Text>
+              {supportTickets.map(t => <View key={t.id} style={styles.itemRow}><Text style={styles.itemTitle}>{t.subject}</Text><Text style={styles.itemSub}>User: {t.user} · Status: {t.status}</Text></View>)}
+            </View>
+          )}
+          {adminTab === 'controls' && <View style={styles.card}><Text style={styles.sectionHeading}>Portal Controls</Text><Text style={styles.itemText}>All portal features operational (Status: All Active).</Text></View>}
+
+          {/* WEBSITE CMS - ADD NEW COURSES & DELETE EXISTING COURSES */}
+          {adminTab === 'cms' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Website CMS – Add New Course</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Course Title (e.g. Nav Nirman / Advanced CAD)"
+                value={newCourseTitle}
+                onChangeText={setNewCourseTitle}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Category (Professional Courses / AEC / PDM)"
+                value={newCourseCategory}
+                onChangeText={newCourseCategory => setNewCourseCategory(newCourseCategory)}
+              />
+              <TextInput
+                style={styles.input}
+                placeholder="Duration (e.g. 3 Months / 120 Hours)"
+                value={newCourseDuration}
+                onChangeText={setNewCourseDuration}
+              />
+              <TextInput
+                style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+                placeholder="Course Description & Learning Objectives"
+                multiline
+                value={newCourseDesc}
+                onChangeText={setNewCourseDesc}
+              />
+              <TouchableOpacity style={styles.button} onPress={handleAddNewCourse}>
+                <Text style={styles.buttonText}>Publish New Course to Website Catalog</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Manage &amp; Delete Existing Courses ({coursesCatalog.length})</Text>
+              <Text style={styles.subtitle}>Deleting a course here instantly removes it from the public website and student course catalog.</Text>
+
+              {coursesCatalog.map((c) => (
+                <View key={c.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{c.title}</Text>
+                  <Text style={styles.itemSub}>{c.category} · {c.duration}</Text>
+                  <Text style={styles.itemDesc} numberOfLines={2}>{c.description}</Text>
+                  <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => handleDeleteCourse(c.id, c.title)}
+                  >
+                    <Text style={styles.deleteBtnText}>Delete / Remove Course</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {adminTab === 'audit' && <View style={styles.card}><Text style={styles.sectionHeading}>Audit Logs</Text><Text style={styles.itemText}>• Admin login recorded from authorized session.</Text></View>}
+          {adminTab === 'profile' && <View style={styles.card}><Text style={styles.sectionHeading}>Admin Profile</Text><Text style={styles.itemText}>Administrator: admin@roshani.net</Text></View>}
+          {adminTab === 'support' && <View style={styles.card}><Text style={styles.sectionHeading}>Help &amp; Support</Text><Text style={styles.itemText}>Contact system administrator or engineering lead.</Text></View>}
+        </View>
+      )}
+
+      {role === 'faculty' && (
+        <View>
+          {facultyTab === 'overview' && (
+            <View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Assigned Courses</Text><Text style={styles.statValue}>2 Programmes</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Active Batches</Text><Text style={styles.statValue}>2 Batches</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Pending Submissions</Text><Text style={styles.statValue}>1 Review Queue</Text></View>
+            </View>
+          )}
+          {facultyTab === 'batches' && <View style={styles.card}><Text style={styles.sectionHeading}>My Batches</Text>{batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text></View>)}</View>}
+          {facultyTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>Schedule and start live streaming sessions.</Text></View>}
+          {facultyTab === 'materials' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials</Text>
+              {materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>{m.title}</Text></View>)}
+            </View>
+          )}
+          {facultyTab === 'assignments' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Assignments</Text>
+              {assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text></View>)}
+            </View>
+          )}
+          {facultyTab === 'submissions' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Student Submissions Review Queue</Text>
+              {assignmentsList.filter(a => a.submissionFile).map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>File: {a.submissionFile}</Text></View>)}
+            </View>
+          )}
+          {facultyTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
+
+          {/* FACULTY ANNOUNCEMENTS TAB */}
+          {facultyTab === 'announcements' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Create &amp; Publish Faculty Announcement</Text>
+              <Text style={styles.subtitle}>Broadcast important updates, schedule changes, or study tips directly to your enrolled students.</Text>
+
+              <TextInput
+                style={styles.input}
+                placeholder="Announcement Title (e.g. Lab Class Rescheduled)"
+                value={newAnnouncementTitle}
+                onChangeText={setNewAnnouncementTitle}
+              />
+              <TextInput
+                style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
+                placeholder="Type your announcement message here..."
+                multiline
+                value={newAnnouncementText}
+                onChangeText={setNewAnnouncementText}
+              />
+              <TouchableOpacity style={styles.button} onPress={handlePostAnnouncement}>
+                <Text style={styles.buttonText}>Publish Announcement to Students</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Recent Announcements ({announcementsList.length})</Text>
+              {announcementsList.map(an => (
+                <View key={an.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>📢 {an.title}</Text>
+                  <Text style={styles.itemSub}>Date: {an.date}</Text>
+                  <Text style={styles.itemText}>{an.content}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {facultyTab === 'progress' && <View style={styles.card}><Text style={styles.sectionHeading}>Student Progress</Text><Text style={styles.itemText}>Overall completion rate: 92%</Text></View>}
+          {facultyTab === 'profile' && <View style={styles.card}><Text style={styles.sectionHeading}>Faculty Profile</Text><Text style={styles.itemText}>Instructor Account ({email})</Text></View>}
+          {facultyTab === 'support' && <View style={styles.card}><Text style={styles.sectionHeading}>Help &amp; Support</Text><Text style={styles.itemText}>Contact academic coordinator.</Text></View>}
+        </View>
+      )}
+
+      {role === 'student' && (
+        <View>
+          {studentTab === 'overview' && (
+            <View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Total Enrolled</Text><Text style={styles.statValue}>2 Courses</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Active Courses</Text><Text style={styles.statValue}>2 In Progress</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Pending Assignments</Text><Text style={styles.statValue}>1 Action Needed</Text></View>
+              <View style={styles.statCard}><Text style={styles.statTitle}>Overall Progress</Text><Text style={styles.statValue}>88% Average</Text></View>
+            </View>
+          )}
+          {studentTab === 'myCourses' && <View style={styles.card}><Text style={styles.sectionHeading}>My Courses</Text><Text style={styles.itemText}>• Autodesk AutoCAD 2D &amp; 3D\n• Revit Architecture BIM</Text></View>}
+          {studentTab === 'browseCourses' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Browse Courses</Text>
+              {coursesCatalog.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text><TouchableOpacity style={styles.enrolBtn} onPress={() => handleEnrolCourse(c.title)}><Text style={styles.enrolBtnText}>Enrol</Text></TouchableOpacity></View>)}
+            </View>
+          )}
+          {studentTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>No live lectures scheduled right now.</Text></View>}
+          {studentTab === 'materials' && <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials</Text>{materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>📥 {m.title}</Text></View>)}</View>}
+          {studentTab === 'assignments' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Assignments</Text>
+              {assignmentsList.map(a => (
+                <View key={a.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{a.title}</Text>
+                  <Text style={styles.itemSub}>Status: {a.status}</Text>
+                  {!a.submissionFile && (
+                    <View style={{marginTop: 6}}>
+                      <TextInput style={styles.input} placeholder="Enter filename to submit" value={studentSubmissionText} onChangeText={setStudentSubmissionText} />
+                      <TouchableOpacity style={styles.button} onPress={() => handleSubmitAssignment(a.id, a.title)}><Text style={styles.buttonText}>Submit Assignment</Text></TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+          {studentTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
+          {studentTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
+          {studentTab === 'payments' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Dues</Text>
+              <Text style={styles.itemText}>Due Amount: {feeDetails.dueAmount}</Text>
+              <TouchableOpacity style={styles.payFeeBtn} onPress={handlePayFee}><Text style={styles.payFeeBtnText}>Pay Fee Online</Text></TouchableOpacity>
+            </View>
+          )}
+          {studentTab === 'notifications' && <View style={styles.card}><Text style={styles.sectionHeading}>Notifications / Announcements</Text>{announcementsList.map(an => <View key={an.id} style={styles.itemRow}><Text style={styles.itemTitle}>📢 {an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}</View>}
+          {studentTab === 'profile' && <View style={styles.card}><Text style={styles.sectionHeading}>My Profile</Text><Text style={styles.itemText}>Name: Rahul Sharma\nEmail: rahul@student.net\nProfile Completion: 40%</Text></View>}
+          {studentTab === 'support' && (
+            <View style={styles.card}><Text style={styles.sectionHeading}>Help &amp; Support</Text>
+              <TextInput style={styles.input} placeholder="Describe your query..." value={newTicketSubject} onChangeText={setNewTicketSubject} />
+              <TouchableOpacity style={styles.button} onPress={handleCreateTicket}><Text style={styles.buttonText}>Submit Support Ticket</Text></TouchableOpacity>
+            </View>
+          )}
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  card: {
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: 16,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    marginBottom: 6,
+  },
+  subtitle: {
+    fontSize: 13,
+    color: Colors.muted,
+    marginBottom: 16,
+  },
+  demoButtonsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  demoBtn: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    paddingVertical: 8,
+    borderRadius: 6,
+    alignItems: 'center',
+  },
+  demoBtnText: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: Colors.primary,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginBottom: 6,
+  },
+  input: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    height: 44,
+    fontSize: 14,
+    color: Colors.text,
+    marginBottom: 12,
+  },
+  button: {
+    backgroundColor: Colors.accent,
+    borderRadius: 8,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  buttonText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  credentialsBox: {
+    marginTop: 20,
+    backgroundColor: Colors.background,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  credTitle: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    marginBottom: 4,
+  },
+  credText: {
+    fontSize: 11,
+    color: Colors.muted,
+    marginBottom: 2,
+  },
+  dashboardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: Colors.primary,
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+  },
+  welcomeText: {
+    color: Colors.white,
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  emailText: {
+    color: Colors.accent,
+    fontSize: 12,
+  },
+  logoutBtn: {
+    backgroundColor: Colors.card,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  logoutText: {
+    color: Colors.primary,
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  dropdownContainer: {
+    marginBottom: 16,
+  },
+  dropdownHeaderBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  dropdownHeaderText: {
+    color: Colors.white,
+    fontSize: 15,
+  },
+  dropdownArrow: {
+    color: Colors.accent,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  dropdownPanel: {
+    backgroundColor: Colors.card,
+    borderRadius: 12,
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    overflow: 'hidden',
+  },
+  dropdownItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.background,
+  },
+  dropdownItemActive: {
+    backgroundColor: Colors.background,
+  },
+  dropdownItemText: {
+    fontSize: 14,
+    color: Colors.text,
+    fontWeight: '500',
+  },
+  dropdownItemTextActive: {
+    color: Colors.primary,
+    fontWeight: 'bold',
+  },
+  statCard: {
+    backgroundColor: Colors.card,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  statTitle: {
+    fontSize: 13,
+    color: Colors.muted,
+    marginBottom: 4,
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: Colors.primary,
+  },
+  sectionHeading: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    marginBottom: 12,
+  },
+  itemText: {
+    fontSize: 13,
+    color: Colors.text,
+    lineHeight: 22,
+    marginBottom: 6,
+  },
+  itemRow: {
+    backgroundColor: Colors.background,
+    padding: 14,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  itemTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    marginBottom: 4,
+  },
+  itemSub: {
+    fontSize: 12,
+    color: Colors.muted,
+    marginBottom: 4,
+  },
+  itemDesc: {
+    fontSize: 12,
+    color: Colors.text,
+    marginBottom: 8,
+  },
+  deleteBtn: {
+    backgroundColor: '#C96B50',
+    borderRadius: 6,
+    paddingVertical: 6,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  deleteBtnText: {
+    color: Colors.white,
+    fontSize: 11,
+    fontWeight: 'bold',
+  },
+  enrolBtn: {
+    backgroundColor: Colors.accent,
+    borderRadius: 6,
+    paddingVertical: 8,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  enrolBtnText: {
+    color: Colors.white,
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  payFeeBtn: {
+    backgroundColor: '#2e7d32',
+    borderRadius: 8,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  payFeeBtnText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+});

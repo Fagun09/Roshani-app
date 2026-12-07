@@ -1,0 +1,13 @@
+dist/
+node_modules/
+mobile/node_modules/
+mobile/.expo/
+.vercel/
+.DS_Store
+data/
+.env
+.env.local
+dashboard-src/node_modules/
+dashboard-src/.next/
+dashboard-src/out/
+*.tsbuildinfo

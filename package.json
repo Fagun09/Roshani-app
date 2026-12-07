@@ -1,0 +1,18 @@
+{
+  "name": "roshani-technologies",
+  "version": "1.0.0",
+  "description": "Roshani Technologies – CAD, BIM & Product Design Training website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "private": true,
+  "dependencies": {
+    "nodemailer": "^10.6.3",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,126 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+// Load local .env if present (Vercel injects env vars automatically)
+const envPath = path.join(__dirname, ".env");
+if (fs.existsSync(envPath)) {
+  fs.readFileSync(envPath, "utf8")
+    .split(/\r?\n/)
+    .forEach((line) => {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+      }
+    });
+}
+
+const PORT = Number(process.env.PORT) || 4000;
+const ROOT = __dirname;
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+};
+
+const API_HANDLERS = {
+  auth: require("./api/auth"),
+  blogs: require("./api/blogs"),
+  profile: require("./api/profile"),
+  content: require("./api/content"),
+  admin: require("./api/admin"),
+  enquiries: require("./api/enquiries"),
+};
+
+const server = http.createServer(async (req, res) => {
+  const urlPath = (req.url || "/").split("?")[0];
+
+  // Route /api/* to Vercel-compatible serverless handlers
+  if (urlPath === "/api/auth/google/callback") {
+    return require("./api/auth/google/callback")(req, res);
+  }
+  if (urlPath.startsWith("/api/")) {
+    const endpoint = urlPath.slice(5).replace(/\/+$/, "");
+    const handler = API_HANDLERS[endpoint];
+    if (!handler) {
+      res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "API endpoint not found" }));
+      return;
+    }
+    try {
+      await handler(req, res);
+    } catch (err) {
+      console.error("Local API error:", err);
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "Internal server error" }));
+      }
+    }
+    return;
+  }
+
+  const safePath = path.normalize(decodeURIComponent(urlPath)).replace(/^(\.\.[/\\])+/, "");
+  let filePath = path.join(ROOT, safePath === "/" || safePath === "\\" ? "index.html" : safePath);
+
+  if (!filePath.startsWith(ROOT)) {
+    res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Forbidden");
+    return;
+  }
+
+  fs.stat(filePath, (err, stats) => {
+    if (!err && stats.isDirectory()) {
+      filePath = path.join(filePath, "index.html");
+    }
+
+    fs.readFile(filePath, (readErr, data) => {
+      if (readErr) {
+        // SPA / Multi-page route fallback (matches vercel.json rewrites)
+        const isAssetPath =
+          urlPath.startsWith("/css/") ||
+          urlPath.startsWith("/js/") ||
+          urlPath.startsWith("/assets/") ||
+          urlPath === "/dashboard" ||
+          urlPath.startsWith("/dashboard/");
+        if (!isAssetPath) {
+          fs.readFile(path.join(ROOT, "index.html"), (idxErr, idxData) => {
+            if (idxErr) {
+              res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+              res.end("404 Not Found");
+              return;
+            }
+            res.writeHead(200, {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "no-cache",
+            });
+            res.end(idxData);
+          });
+          return;
+        }
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        res.end("404 Not Found");
+        return;
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, {
+        "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+        "Cache-Control": "no-cache",
+      });
+      res.end(data);
+    });
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Roshani Technologies server running at http://localhost:${PORT}`);
+});
