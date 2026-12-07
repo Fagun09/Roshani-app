@@ -1098,61 +1098,6 @@ async function supabaseSet(db) {
   }
 }
 
-  // Also sync structured tables so rows are visible in Supabase Table Editor
-  const userRows = (db.users || []).map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    role: u.role,
-    verified: Boolean(u.verified),
-    status: u.status || "active",
-    organization: u.organization || "",
-    phone: u.phone || "",
-    bio: u.bio || "",
-    created_at: u.createdAt || new Date().toISOString(),
-  }));
-
-  const blogRows = (db.blogs || []).map((b) => ({
-    id: b.id,
-    slug: b.slug,
-    title: b.title,
-    excerpt: b.excerpt || "",
-    content: b.content || "",
-    category: b.category || "Engineering and Technology",
-    tags: b.tags || [],
-    featured_image: b.featuredImage || "",
-    author_id: b.authorId || null,
-    author_name: b.authorName || "",
-    author_role: b.authorRole || "",
-    status: b.status || "Draft",
-    moderation_note: b.moderationNote || "",
-    created_at: b.createdAt || new Date().toISOString(),
-    published_at: b.publishedAt || null,
-  }));
-
-  const enquiryRows = (db.enquiries || []).map((e) => ({
-    id: e.id,
-    type: e.type || "general",
-    name: (e.data && (e.data.name || e.data.company || e.data.person)) || "",
-    email: (e.data && e.data.email) || "",
-    phone: (e.data && e.data.phone) || "",
-    subject: (e.data && (e.data.course || e.data.req)) || "",
-    mode: (e.data && e.data.mode) || "",
-    message: (e.data && e.data.msg) || "",
-    status: e.status || "New",
-    data: e.data || {},
-    created_at: e.createdAt || new Date().toISOString(),
-  }));
-
-  await Promise.allSettled([
-    supabaseUpsert("roshani_users", userRows),
-    supabaseUpsert("roshani_blogs", blogRows),
-    supabaseUpsert("roshani_enquiries", enquiryRows),
-  ]);
-
-  return true;
-}
-
 async function kvFetch(command, ...args) {
   const url = process.env.KV_REST_API_URL;
   const token = process.env.KV_REST_API_TOKEN;
