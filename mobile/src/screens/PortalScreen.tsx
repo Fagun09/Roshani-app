@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, Linking } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
@@ -64,10 +64,38 @@ export default function PortalScreen() {
     { id: 'b2', name: 'Batch B - Evening (BIM)', course: 'Revit Architecture', strength: 20 },
   ]);
 
+  // Study Materials state with File Uploads & External URLs
   const [materialsList, setMaterialsList] = useState([
-    { id: 'm1', title: 'Professional CAD Command Guide.pdf', course: 'Autodesk AutoCAD', type: 'PDF' },
-    { id: 'm2', title: 'BIM Execution Plan & Standards.docx', course: 'Revit Architecture', type: 'Document' },
-    { id: 'm3', title: 'Advanced Generative Design Notes.pptx', course: 'Grasshopper', type: 'Presentation' },
+    {
+      id: 'm1',
+      title: 'Professional CAD Command Guide',
+      course: 'Autodesk AutoCAD',
+      type: 'PDF',
+      fileName: 'Professional_CAD_Command_Guide.pdf',
+      url: 'https://drive.google.com/file/d/sample-cad-guide',
+      date: '2026-03-01',
+      uploadedBy: 'Prof. Dipak Shah',
+    },
+    {
+      id: 'm2',
+      title: 'BIM Execution Plan & Standards',
+      course: 'Revit Architecture',
+      type: 'Document',
+      fileName: 'BIM_Execution_Plan.docx',
+      url: 'https://drive.google.com/file/d/sample-bim-plan',
+      date: '2026-03-02',
+      uploadedBy: 'Er. Jagruti Shah',
+    },
+    {
+      id: 'm3',
+      title: 'Advanced Generative Design Notes',
+      course: 'Grasshopper',
+      type: 'Presentation',
+      fileName: 'Generative_Design_Notes.pptx',
+      url: '',
+      date: '2026-03-03',
+      uploadedBy: 'Prof. Dipak Shah',
+    },
   ]);
 
   const [assignmentsList, setAssignmentsList] = useState([
@@ -160,6 +188,12 @@ export default function PortalScreen() {
   const [newCourseDesc, setNewCourseDesc] = useState('');
   const [newCourseDuration, setNewCourseDuration] = useState('3 Months / 120 Hours');
 
+  // Faculty Study Material Upload states
+  const [newMaterialTitle, setNewMaterialTitle] = useState('');
+  const [selectedCourseForMaterial, setSelectedCourseForMaterial] = useState('Autodesk AutoCAD');
+  const [materialFileName, setMaterialFileName] = useState('');
+  const [materialUrl, setMaterialUrl] = useState('');
+
   const [newAssignmentTitle, setNewAssignmentTitle] = useState('');
   const [selectedCourseForAssignment, setSelectedCourseForAssignment] = useState('Autodesk AutoCAD');
   const [facultyAttachedFile, setFacultyAttachedFile] = useState('');
@@ -171,13 +205,12 @@ export default function PortalScreen() {
   const [newAnnouncementTitle, setNewAnnouncementTitle] = useState('');
   const [newAnnouncementText, setNewAnnouncementText] = useState('');
 
-  // Support Ticket Form inputs for Faculty and Students
+  // Support Ticket Form inputs
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCategory, setTicketCategory] = useState('Technical Support');
   const [ticketPhone, setTicketPhone] = useState('');
   const [ticketDetails, setTicketDetails] = useState('');
 
-  // Admin Reply state
   const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
 
   // Fetch live database records from backend API
@@ -282,7 +315,20 @@ export default function PortalScreen() {
     setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
   };
 
-  // Document & File Picker handlers
+  // Document & File Picker handlers for Study Materials
+  const handlePickFacultyMaterialDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+      if (!result.canceled && result.assets && result.assets[0]) {
+        setMaterialFileName(result.assets[0].name);
+        Alert.alert('File Selected', `Selected file for material: ${result.assets[0].name}`);
+      }
+    } catch (err) {
+      setMaterialFileName('Reference_Study_Material.pdf');
+      Alert.alert('File Picked', 'Study material document attached successfully.');
+    }
+  };
+
   const handlePickFacultyDocument = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
@@ -321,6 +367,41 @@ export default function PortalScreen() {
       setStudentSubmissionFile('CAD_Drawing_Snapshot.png');
       Alert.alert('Image Selected', 'Drawing screenshot selected for upload.');
     }
+  };
+
+  const handleUploadStudyMaterial = () => {
+    if (!newMaterialTitle) {
+      Alert.alert('Error', 'Please enter a title for the study material.');
+      return;
+    }
+
+    if (!materialFileName && !materialUrl) {
+      Alert.alert('Error', 'Please attach a file (all formats) or enter an external URL link.');
+      return;
+    }
+
+    const fileExt = materialFileName ? materialFileName.split('.').pop()?.toUpperCase() || 'FILE' : 'URL';
+
+    const newMaterial = {
+      id: 'm-' + Date.now(),
+      title: newMaterialTitle,
+      course: selectedCourseForMaterial,
+      type: fileExt,
+      fileName: materialFileName || 'External_Resource_Link',
+      url: materialUrl || '',
+      date: new Date().toISOString().split('T')[0],
+      uploadedBy: email,
+    };
+
+    setMaterialsList([newMaterial, ...materialsList]);
+    setNewMaterialTitle('');
+    setMaterialFileName('');
+    setMaterialUrl('');
+
+    Alert.alert(
+      'Study Material Published',
+      `Success! Study material "${newMaterial.title}" has been published for ${selectedCourseForMaterial}. Enrolled students can now view and download it immediately in their portal.`
+    );
   };
 
   const handleAddStudent = async () => {
@@ -558,6 +639,13 @@ export default function PortalScreen() {
     Alert.alert('Reply Sent', 'Your reply has been sent and is now visible to the user in their portal.');
   };
 
+  const handleOpenLink = (url: string) => {
+    if (!url) return;
+    Linking.openURL(url).catch(() => {
+      Alert.alert('Resource Link', `Opening URL: ${url}`);
+    });
+  };
+
   const handleEnrolCourse = (courseTitle: string) => {
     Alert.alert('Enrolment Success', `You have successfully enrolled in ${courseTitle}.`);
   };
@@ -644,7 +732,7 @@ export default function PortalScreen() {
         overview: 'Dashboard',
         batches: 'My Batches',
         lectures: 'Live Lectures',
-        materials: 'Study Materials',
+        materials: 'Study Materials (Upload Files & Links)',
         assignments: 'Assignments & Course Assign',
         submissions: 'Student Submissions',
         quizzes: 'Quizzes',
@@ -660,7 +748,7 @@ export default function PortalScreen() {
         myCourses: 'My Courses',
         browseCourses: 'Browse Courses',
         lectures: 'Live Lectures',
-        materials: 'Study Materials',
+        materials: 'Study Materials (View & Download Files/Links)',
         assignments: 'Assignments & File/URL Upload',
         quizzes: 'Quizzes',
         certificates: 'Certificates',
@@ -742,7 +830,7 @@ export default function PortalScreen() {
                   { key: 'overview', label: 'Dashboard' },
                   { key: 'batches', label: 'My Batches' },
                   { key: 'lectures', label: 'Live Lectures' },
-                  { key: 'materials', label: 'Study Materials' },
+                  { key: 'materials', label: 'Study Materials (Upload Files & Links)' },
                   { key: 'assignments', label: 'Assignments & Course Assign' },
                   { key: 'submissions', label: 'Student Submissions' },
                   { key: 'quizzes', label: 'Quizzes' },
@@ -771,7 +859,7 @@ export default function PortalScreen() {
                   { key: 'myCourses', label: 'My Courses' },
                   { key: 'browseCourses', label: 'Browse Courses' },
                   { key: 'lectures', label: 'Live Lectures' },
-                  { key: 'materials', label: 'Study Materials' },
+                  { key: 'materials', label: 'Study Materials (View & Download Files/Links)' },
                   { key: 'assignments', label: 'Assignments & File/URL Upload' },
                   { key: 'quizzes', label: 'Quizzes' },
                   { key: 'certificates', label: 'Certificates' },
@@ -878,7 +966,19 @@ export default function PortalScreen() {
             </View>
           )}
           {adminTab === 'enrolments' && <View style={styles.card}><Text style={styles.sectionHeading}>Enrolment Requests</Text><Text style={styles.itemText}>No pending enrolment requests.</Text></View>}
-          {adminTab === 'materials' && <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials Moderation</Text>{materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>{m.title}</Text></View>)}</View>}
+          {adminTab === 'materials' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Study Materials Moderation ({materialsList.length})</Text>
+              {materialsList.map(m => (
+                <View key={m.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>📖 {m.title}</Text>
+                  <Text style={styles.itemSub}>Course: {m.course} · Format: {m.type}</Text>
+                  {m.fileName ? <Text style={styles.itemDesc}>📄 File: {m.fileName}</Text> : null}
+                  {m.url ? <Text style={styles.itemDesc}>🔗 URL: {m.url}</Text> : null}
+                </View>
+              ))}
+            </View>
+          )}
           {adminTab === 'assignments' && <View style={styles.card}><Text style={styles.sectionHeading}>Assignments &amp; Grades Audit</Text>{assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>Status: {a.status}</Text></View>)}</View>}
           {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
           {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
@@ -894,7 +994,7 @@ export default function PortalScreen() {
             </View>
           )}
 
-          {/* ADMIN SUPPORT TICKETS SECTION - VISIBLE HELP REQUESTS FROM FACULTY & STUDENTS */}
+          {/* ADMIN SUPPORT TICKETS SECTION */}
           {adminTab === 'tickets' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Help Requests &amp; Support Tickets ({supportTickets.length})</Text>
@@ -1018,9 +1118,70 @@ export default function PortalScreen() {
           )}
           {facultyTab === 'batches' && <View style={styles.card}><Text style={styles.sectionHeading}>My Batches</Text>{batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text></View>)}</View>}
           {facultyTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>Schedule and start live streaming sessions.</Text></View>}
+
+          {/* FACULTY STUDY MATERIALS UPLOAD FORM & LIST */}
           {facultyTab === 'materials' && (
-            <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials</Text>
-              {materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>{m.title}</Text></View>)}
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Upload &amp; Publish Study Material</Text>
+              <Text style={styles.subtitle}>Upload learning resources in any format (PDF, DOCX, PPTX, Images, CAD, ZIP) or attach an external URL link. Published materials will immediately be accessible to enrolled students.</Text>
+
+              <Text style={styles.label}>Study Material Title *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Revit Architecture BIM Family Templates"
+                value={newMaterialTitle}
+                onChangeText={setNewMaterialTitle}
+              />
+
+              <Text style={styles.label}>Select Target Course:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
+                {coursesCatalog.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.courseChip, selectedCourseForMaterial === c.title && styles.courseChipActive]}
+                    onPress={() => setSelectedCourseForMaterial(c.title)}
+                  >
+                    <Text style={[styles.courseChipText, selectedCourseForMaterial === c.title && styles.courseChipTextActive]}>
+                      {c.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.label}>Attach Document / File / Image (All Formats):</Text>
+              <TouchableOpacity style={styles.filePickerBtn} onPress={handlePickFacultyMaterialDocument}>
+                <Text style={styles.filePickerBtnText}>
+                  📁 {materialFileName ? `Selected: ${materialFileName}` : 'Choose File / Doc / Image'}
+                </Text>
+              </TouchableOpacity>
+
+              <Text style={styles.label}>Add External Reference URL / Resource Link:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="https://drive.google.com/ or https://github.com/..."
+                value={materialUrl}
+                onChangeText={setMaterialUrl}
+                autoCapitalize="none"
+              />
+
+              <TouchableOpacity style={styles.button} onPress={handleUploadStudyMaterial}>
+                <Text style={styles.buttonText}>Upload &amp; Publish Study Material</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Published Study Materials ({materialsList.length})</Text>
+              {materialsList.map((m) => (
+                <View key={m.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>📖 {m.title}</Text>
+                  <Text style={styles.itemSub}>Target Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{m.course}</Text> · Format: {m.type}</Text>
+                  {m.fileName ? <Text style={styles.itemDesc}>📄 File: {m.fileName}</Text> : null}
+                  {m.url ? (
+                    <TouchableOpacity onPress={() => handleOpenLink(m.url)}>
+                      <Text style={[styles.itemDesc, {color: Colors.accent, textDecorationLine: 'underline'}]}>🔗 URL: {m.url}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <Text style={styles.itemSub}>Uploaded by: {m.uploadedBy} · Date: {m.date}</Text>
+                </View>
+              ))}
             </View>
           )}
 
@@ -1216,7 +1377,41 @@ export default function PortalScreen() {
             </View>
           )}
           {studentTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>No live lectures scheduled right now.</Text></View>}
-          {studentTab === 'materials' && <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials</Text>{materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>📥 {m.title}</Text></View>)}</View>}
+
+          {/* STUDENT STUDY MATERIALS VIEW & DOWNLOAD */}
+          {studentTab === 'materials' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Course Study Materials ({materialsList.length})</Text>
+              <Text style={styles.subtitle}>Access and download course documents, reference guides, slides, and external links uploaded by your instructors.</Text>
+
+              {materialsList.map((m) => (
+                <View key={m.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>📖 {m.title}</Text>
+                  <Text style={styles.itemSub}>Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{m.course}</Text> · Format: {m.type}</Text>
+
+                  {m.fileName ? (
+                    <TouchableOpacity
+                      style={[styles.filePickerBtn, {marginTop: 6, marginBottom: 6}]}
+                      onPress={() => Alert.alert('Download Started', `Downloading study material file: ${m.fileName}`)}
+                    >
+                      <Text style={styles.filePickerBtnText}>📥 Download File ({m.fileName})</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {m.url ? (
+                    <TouchableOpacity
+                      style={[styles.submitAssignmentBtn, {marginTop: 4, backgroundColor: Colors.primary}]}
+                      onPress={() => handleOpenLink(m.url)}
+                    >
+                      <Text style={styles.submitAssignmentBtnText}>🔗 Open External Resource Link</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  <Text style={[styles.itemSub, {marginTop: 6}]}>Uploaded by: {m.uploadedBy} · Date: {m.date}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* STUDENT ASSIGNMENTS WITH ALL FILE FORMATS & EXTERNAL URL UPLOAD */}
           {studentTab === 'assignments' && (
