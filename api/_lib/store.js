@@ -1,7 +1,13 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { createClient } = require("@supabase/supabase-js");
 const { hashPassword } = require("./auth");
+
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://kcfiouejnkqlpqhexyih.supabase.co";
+const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SECRET_KEY || "sb_publishable_FW-IUSL6Ew83pTsd6qUyfQ__Zt34qpL";
+
+const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const LOCAL_DB_PATH = path.join(process.cwd(), "data", "db.json");
 const TMP_DB_PATH = "/tmp/roshani-db.json";
@@ -1046,73 +1052,51 @@ function createSeedData() {
 }
 
 async function supabaseGet() {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!baseUrl || !secret) return null;
-
   try {
-    const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
-      headers: {
-        apikey: secret,
-        Authorization: `Bearer ${secret}`,
-      },
-    });
-    if (!res.ok) return null;
-    const rows = await res.json();
-    return rows && rows[0] ? rows[0].data : undefined;
-  } catch (e) {
-    return null;
-  }
-}
+    const { data, error } = await supabaseClient
+      .from("roshani_store")
+      .select("data")
+      .eq("id", KV_KEY)
+      .single();
 
-async function supabaseUpsert(table, rows, conflictCol = "id") {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!baseUrl || !secret || !rows || !rows.length) return;
-
-  try {
-    const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
-      method: "POST",
-      headers: {
-        apikey: secret,
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=minimal",
-      },
-      body: JSON.stringify(rows),
-    });
-    if (!res.ok) {
-      // Direct catch
+    if (!error && data) {
+      return data.data;
     }
   } catch (e) {
     // Direct catch
   }
+  return undefined;
 }
 
 async function supabaseSet(db) {
-  const baseUrl = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-  const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!baseUrl || !secret) return false;
-
   try {
-    const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
-      method: "POST",
-      headers: {
-        apikey: secret,
-        Authorization: `Bearer ${secret}`,
-        "Content-Type": "application/json",
-        Prefer: "resolution=merge-duplicates,return=minimal",
-      },
-      body: JSON.stringify({
-        id: KV_KEY,
-        data: db,
-        updated_at: new Date().toISOString(),
-      }),
+    await supabaseClient.from("roshani_store").upsert({
+      id: KV_KEY,
+      data: db,
+      updated_at: new Date().toISOString(),
     });
-    if (!res.ok) return false;
+
+    if (Array.isArray(db.users) && db.users.length > 0) {
+      const userRows = db.users.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        verified: Boolean(u.verified),
+        status: u.status || "active",
+        organization: u.organization || "",
+        phone: u.phone || "",
+        bio: u.bio || "",
+        created_at: u.createdAt || new Date().toISOString(),
+      }));
+      await supabaseClient.from("roshani_users").upsert(userRows);
+    }
+
+    return true;
   } catch (e) {
     return false;
   }
+}
 
   // Also sync structured tables so rows are visible in Supabase Table Editor
   const userRows = (db.users || []).map((u) => ({
