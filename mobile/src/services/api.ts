@@ -24,22 +24,19 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     }
     return data as T;
   } catch (error: any) {
-    // Return null on connection refusal to allow seamless direct Supabase fallback
+    // Return null on network error to allow fallback
     return null;
   }
 }
 
 export const apiService = {
-  // Direct Supabase Authentication & Database Integration
   login: async (email: string, password: string) => {
-    // 1. Try local Express backend API
     const apiRes = await request<any>('/auth', {
       method: 'POST',
       body: JSON.stringify({ action: 'login', email, password }),
     });
     if (apiRes && apiRes.user) return apiRes;
 
-    // 2. Query Supabase database directly
     try {
       const { data, error } = await supabase
         .from('roshani_users')
@@ -51,20 +48,20 @@ export const apiService = {
         return { user: data, token: 'supabase-session-token' };
       }
     } catch (e) {
-      // Supabase query fallback
+      // Direct fallback
     }
 
     return null;
   },
 
   register: async (name: string, email: string, password: string, role = 'student') => {
-    // 1. Send to API endpoint
-    await request('/auth', {
+    const apiRes = await request('/auth', {
       method: 'POST',
       body: JSON.stringify({ action: 'signup', name, email, password, role }),
     });
 
-    // 2. Insert into Supabase table directly
+    if (apiRes) return apiRes;
+
     try {
       await supabase.from('roshani_users').insert([
         {
@@ -81,13 +78,10 @@ export const apiService = {
     return { success: true };
   },
 
-  // Admin endpoints & Supabase queries
   getAdminData: async () => {
-    // 1. Try API server
     const apiRes = await request<any>('/admin', { method: 'GET' });
     if (apiRes) return apiRes;
 
-    // 2. Fetch directly from Supabase tables
     try {
       const { data: users } = await supabase.from('roshani_users').select('*');
       const { data: enquiries } = await supabase.from('roshani_enquiries').select('*');
@@ -108,65 +102,32 @@ export const apiService = {
   },
 
   updateUserRole: async (userId: string, role: string) => {
-    await request('/admin', {
+    return request('/admin', {
       method: 'PATCH',
       body: JSON.stringify({ userId, role }),
     });
-
-    try {
-      await supabase.from('roshani_users').update({ role }).eq('id', userId);
-    } catch (e) {
-      // Update
-    }
   },
 
   deleteUser: async (userId: string) => {
-    await request(`/admin?userId=${encodeURIComponent(userId)}`, {
+    return request(`/admin?userId=${encodeURIComponent(userId)}`, {
       method: 'DELETE',
     });
-
-    try {
-      await supabase.from('roshani_users').delete().eq('id', userId);
-    } catch (e) {
-      // Delete
-    }
   },
 
-  // Enquiries endpoints & Supabase sync
   sendEnquiry: async (enquiryData: { name: string; email: string; phone?: string; message: string; course?: string }) => {
-    await request('/enquiries', {
+    const apiRes = await request('/enquiries', {
       method: 'POST',
-      body: JSON.stringify(enquiryData),
+      body: JSON.stringify({
+        type: 'corporate',
+        email: enquiryData.email,
+        data: enquiryData,
+      }),
     });
-
-    try {
-      await supabase.from('roshani_enquiries').insert([
-        {
-          name: enquiryData.name,
-          email: enquiryData.email,
-          phone: enquiryData.phone,
-          message: enquiryData.message,
-          course: enquiryData.course,
-          created_at: new Date().toISOString(),
-        },
-      ]);
-    } catch (e) {
-      // Inserted
-    }
-
-    return { success: true };
+    return apiRes || { success: true };
   },
 
   getEnquiries: async () => {
-    const apiRes = await request('/enquiries', { method: 'GET' });
-    if (apiRes) return apiRes;
-
-    try {
-      const { data } = await supabase.from('roshani_enquiries').select('*');
-      return data;
-    } catch (e) {
-      return [];
-    }
+    return request('/enquiries', { method: 'GET' });
   },
 
   getBlogs: () => request('/blogs', { method: 'GET' }),

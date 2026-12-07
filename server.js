@@ -42,6 +42,18 @@ const API_HANDLERS = {
 };
 
 const server = http.createServer(async (req, res) => {
+  // Global CORS Headers for Expo Web / mobile client requests
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With");
+
+  // Handle HTTP OPTIONS preflight immediately
+  if (req.method === "OPTIONS") {
+    res.writeHead(200);
+    res.end();
+    return;
+  }
+
   const urlPath = (req.url || "/").split("?")[0];
 
   // Route /api/* to Vercel-compatible serverless handlers
