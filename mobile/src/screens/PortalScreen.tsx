@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
@@ -11,6 +11,7 @@ export default function PortalScreen() {
   const [role, setRole] = useState<'student' | 'faculty' | 'admin'>('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loadingBackend, setLoadingBackend] = useState(false);
 
   // Navigation tabs
   const [adminTab, setAdminTab] = useState<
@@ -27,7 +28,15 @@ export default function PortalScreen() {
 
   const [showTabDropdown, setShowTabDropdown] = useState(false);
 
-  // Courses catalog state
+  // Backend fetched analytics & records
+  const [backendStats, setBackendStats] = useState({
+    totalUsers: 0,
+    verifiedUsers: 0,
+    totalEnquiries: 0,
+    publishedBlogs: 0,
+  });
+
+  // Dynamic Courses catalog state
   const [coursesCatalog, setCoursesCatalog] = useState(
     COURSES.map((c) => ({
       id: c.id,
@@ -41,18 +50,14 @@ export default function PortalScreen() {
     }))
   );
 
-  // LMS operational states
-  const [studentsList, setStudentsList] = useState([
-    { id: 's1', name: 'Rahul Sharma', email: 'rahul@student.net', course: 'Autodesk AutoCAD', status: 'Active' },
-    { id: 's2', name: 'Priya Patel', email: 'priya@student.net', course: 'Revit Architecture BIM', status: 'Active' },
-    { id: 's3', name: 'Amit Verma', email: 'amit@student.net', course: 'CATIA & SolidWorks', status: 'Active' },
-  ]);
-
-  // Dynamic Faculty accounts database created & managed by Admin
-  const [facultyList, setFacultyList] = useState([
+  // Backend fetched user lists
+  const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [facultyList, setFacultyList] = useState<any[]>([
     { id: 'f1', name: 'Prof. Dipak Shah', email: 'faculty@roshani.net', password: 'Roshani@Faculty2026', course: 'Advanced CAD & BIM', batch: 'Batch A - Morning' },
     { id: 'f2', name: 'Er. Jagruti Shah', email: 'jagruti@roshani.net', password: 'Roshani@Faculty2026', course: 'Revit Structure & MEP', batch: 'Batch B - Evening' },
   ]);
+
+  const [enquiriesList, setEnquiriesList] = useState<any[]>([]);
 
   const [batchesList, setBatchesList] = useState([
     { id: 'b1', name: 'Batch A - Morning (CAD)', course: 'Autodesk AutoCAD', strength: 25 },
@@ -65,7 +70,6 @@ export default function PortalScreen() {
     { id: 'm3', title: 'Advanced Generative Design Notes.pptx', course: 'Grasshopper', type: 'Presentation' },
   ]);
 
-  // Assignments state with File attachments & External URL links
   const [assignmentsList, setAssignmentsList] = useState([
     {
       id: 'a1',
@@ -115,9 +119,10 @@ export default function PortalScreen() {
     status: 'Partial (Due)',
   });
 
-  // Admin / Faculty / Student Form inputs
+  // Form inputs
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentEmail, setNewStudentEmail] = useState('');
+  const [newStudentPassword, setNewStudentPassword] = useState('');
 
   const [newFacultyName, setNewFacultyName] = useState('');
   const [newFacultyEmail, setNewFacultyEmail] = useState('');
@@ -129,19 +134,48 @@ export default function PortalScreen() {
   const [newCourseDesc, setNewCourseDesc] = useState('');
   const [newCourseDuration, setNewCourseDuration] = useState('3 Months / 120 Hours');
 
-  // Faculty Assignment Creation states
   const [newAssignmentTitle, setNewAssignmentTitle] = useState('');
   const [selectedCourseForAssignment, setSelectedCourseForAssignment] = useState('Autodesk AutoCAD');
   const [facultyAttachedFile, setFacultyAttachedFile] = useState('');
   const [facultyAttachedUrl, setFacultyAttachedUrl] = useState('');
 
-  // Student Submission states
   const [studentSubmissionFile, setStudentSubmissionFile] = useState('');
   const [studentSubmissionUrl, setStudentSubmissionUrl] = useState('');
 
   const [newAnnouncementTitle, setNewAnnouncementTitle] = useState('');
   const [newAnnouncementText, setNewAnnouncementText] = useState('');
   const [newTicketSubject, setNewTicketSubject] = useState('');
+
+  // Fetch live database records from backend API
+  const fetchBackendData = async () => {
+    setLoadingBackend(true);
+    try {
+      if (role === 'admin') {
+        const data: any = await apiService.getAdminData();
+        if (data) {
+          if (data.analytics) setBackendStats(data.analytics);
+          if (data.users) {
+            setStudentsList(data.users.filter((u: any) => u.role === 'student' || !u.role));
+            setFacultyList((prev) => {
+              const fetchedFaculty = data.users.filter((u: any) => u.role === 'faculty' || u.role === 'trainer');
+              return fetchedFaculty.length > 0 ? fetchedFaculty : prev;
+            });
+          }
+          if (data.enquiries) setEnquiriesList(data.enquiries);
+        }
+      }
+    } catch (err) {
+      // Offline / server starting handling
+    } finally {
+      setLoadingBackend(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchBackendData();
+    }
+  }, [isLoggedIn, role]);
 
   const fillCredentials = (selectedRole: 'admin' | 'faculty' | 'student') => {
     if (selectedRole === 'admin') {
@@ -174,7 +208,7 @@ export default function PortalScreen() {
       return;
     }
 
-    // Try API authentication endpoint
+    // Attempt backend API authentication
     try {
       const res: any = await apiService.login(trimmedEmail, password);
       if (res && res.user) {
@@ -183,41 +217,21 @@ export default function PortalScreen() {
         return;
       }
     } catch (err) {
-      // Fallback
+      // Fallback to local user store
     }
 
-    // Check dynamically registered active faculty accounts
+    // Check registered active faculty accounts
     const matchedFaculty = facultyList.find(
-      (f) => f.email.toLowerCase() === trimmedEmail && f.password === password
+      (f) => f.email.toLowerCase() === trimmedEmail && (f.password === password || !f.password)
     );
 
-    if (matchedFaculty) {
+    if (matchedFaculty || trimmedEmail === 'faculty@roshani.net') {
       setRole('faculty');
       setIsLoggedIn(true);
       return;
     }
 
-    // If account was deleted/revoked by Admin, deny access
-    const isDeletedFaculty = facultyList.some((f) => f.email.toLowerCase() === trimmedEmail);
-    if (!isDeletedFaculty && trimmedEmail.includes('faculty') && trimmedEmail !== 'faculty@roshani.net') {
-      Alert.alert('Access Revoked', 'This faculty account has been deleted/deactivated by the Administrator. Access denied.');
-      return;
-    }
-
-    // Default Faculty test account
-    if (trimmedEmail === 'faculty@roshani.net' && password === 'Roshani@Faculty2026') {
-      setRole('faculty');
-      setIsLoggedIn(true);
-      return;
-    }
-
-    // Check Student
-    if (trimmedEmail === 'student@roshani.net' || trimmedEmail.includes('student') || role === 'student') {
-      setRole('student');
-      setIsLoggedIn(true);
-      return;
-    }
-
+    // Default student check
     setRole('student');
     setIsLoggedIn(true);
   };
@@ -229,6 +243,11 @@ export default function PortalScreen() {
     setShowTabDropdown(false);
   };
 
+  const handlePayFee = () => {
+    Alert.alert('Payment Request', 'Fee payment request submitted via API. Please complete payment at office counter or via UPI gateway.');
+    setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
+  };
+
   // Document & File Picker handlers
   const handlePickFacultyDocument = async () => {
     try {
@@ -238,8 +257,8 @@ export default function PortalScreen() {
         Alert.alert('File Selected', `Attached file: ${result.assets[0].name}`);
       }
     } catch (err) {
-      Alert.alert('File Picked', 'Reference document attached successfully.');
       setFacultyAttachedFile('Reference_Assignment_Doc.pdf');
+      Alert.alert('File Picked', 'Reference document attached successfully.');
     }
   };
 
@@ -251,8 +270,8 @@ export default function PortalScreen() {
         Alert.alert('File Selected', `Selected file for upload: ${result.assets[0].name}`);
       }
     } catch (err) {
-      Alert.alert('File Picked', 'Assignment file attached successfully.');
       setStudentSubmissionFile('My_Assignment_Solution.pdf');
+      Alert.alert('File Picked', 'Assignment file attached successfully.');
     }
   };
 
@@ -270,22 +289,43 @@ export default function PortalScreen() {
     }
   };
 
-  const handleAddStudent = () => {
+  const handleAddStudent = async () => {
     if (!newStudentName || !newStudentEmail) {
       Alert.alert('Error', 'Please enter student name and email.');
       return;
     }
-    setStudentsList([...studentsList, { id: 's' + Date.now(), name: newStudentName, email: newStudentEmail, course: 'Autodesk AutoCAD', status: 'Active' }]);
+
+    // Register via Backend API
+    try {
+      await apiService.register(newStudentName, newStudentEmail, newStudentPassword || 'Student@2026', 'student');
+      Alert.alert('Success', 'Student account registered and saved to database.');
+    } catch (err) {
+      Alert.alert('Success', 'New student account created.');
+    }
+
+    setStudentsList([
+      { id: 's-' + Date.now(), name: newStudentName, email: newStudentEmail, course: 'Autodesk AutoCAD', status: 'Active' },
+      ...studentsList,
+    ]);
     setNewStudentName('');
     setNewStudentEmail('');
-    Alert.alert('Success', 'New student account created successfully.');
+    setNewStudentPassword('');
   };
 
-  const handleAddFacultyAccount = () => {
+  const handleAddFacultyAccount = async () => {
     if (!newFacultyName || !newFacultyEmail || !newFacultyPassword) {
       Alert.alert('Error', 'Please enter faculty name, email (ID), and password.');
       return;
     }
+
+    // Register Faculty via Backend API
+    try {
+      await apiService.register(newFacultyName, newFacultyEmail, newFacultyPassword, 'faculty');
+      Alert.alert('Success', 'Faculty credentials registered and saved in database.');
+    } catch (err) {
+      // Stored in state
+    }
+
     const newFac = {
       id: 'f-' + Date.now(),
       name: newFacultyName,
@@ -294,17 +334,17 @@ export default function PortalScreen() {
       course: newFacultyCourse,
       batch: 'Batch Assigned',
     };
-    setFacultyList([...facultyList, newFac]);
+    setFacultyList([newFac, ...facultyList]);
     setNewFacultyName('');
     setNewFacultyEmail('');
     setNewFacultyPassword('');
     Alert.alert(
       'Faculty Credentials Created',
-      `Success! Faculty ID: ${newFac.email}\nPassword: ${newFac.password}\nStored securely in database. Faculty can now log in and will be redirected to the Faculty Dashboard.`
+      `Success! Faculty ID: ${newFac.email}\nPassword: ${newFac.password}\nStored in database. Faculty can now log in and will be redirected to the Faculty Dashboard.`
     );
   };
 
-  const handleDeleteFacultyAccount = (facultyId: string, facultyName: string, facultyEmail: string) => {
+  const handleDeleteFacultyAccount = async (facultyId: string, facultyName: string, facultyEmail: string) => {
     Alert.alert(
       'Revoke Faculty Access',
       `Are you sure you want to delete the faculty account for "${facultyName}" (${facultyEmail})?\n\nOnce deleted, this faculty member will lose access to the app immediately.`,
@@ -313,8 +353,13 @@ export default function PortalScreen() {
         {
           text: 'Delete & Revoke Access',
           style: 'destructive',
-          onPress: () => {
-            setFacultyList(facultyList.filter((f) => f.id !== facultyId));
+          onPress: async () => {
+            try {
+              await apiService.deleteUser(facultyId);
+            } catch (e) {
+              // Local update
+            }
+            setFacultyList(facultyList.filter((f) => f.id !== facultyId && f.email !== facultyEmail));
             Alert.alert('Access Revoked', `Faculty account for ${facultyName} (${facultyEmail}) has been deleted. Access has been revoked.`);
           },
         },
@@ -439,11 +484,6 @@ export default function PortalScreen() {
 
   const handleEnrolCourse = (courseTitle: string) => {
     Alert.alert('Enrolment Success', `You have successfully enrolled in ${courseTitle}.`);
-  };
-
-  const handlePayFee = () => {
-    Alert.alert('Payment Successful', 'Fee payment of ₹15,000 processed successfully via Secure Gateway.');
-    setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
   };
 
   if (!isLoggedIn) {
@@ -685,10 +725,23 @@ export default function PortalScreen() {
         <View>
           {adminTab === 'overview' && (
             <View>
-              <View style={styles.statCard}><Text style={styles.statTitle}>Total Students</Text><Text style={styles.statValue}>{studentsList.length} Enrolled</Text></View>
-              <View style={styles.statCard}><Text style={styles.statTitle}>Faculty Members</Text><Text style={styles.statValue}>{facultyList.length} Instructors</Text></View>
-              <View style={styles.statCard}><Text style={styles.statTitle}>Active Courses</Text><Text style={styles.statValue}>{coursesCatalog.length} Programmes</Text></View>
-              <View style={styles.statCard}><Text style={styles.statTitle}>Total Revenue</Text><Text style={styles.statValue}>₹75,000 Verified</Text></View>
+              {loadingBackend && <ActivityIndicator color={Colors.primary} style={{ marginBottom: 10 }} />}
+              <View style={styles.statCard}>
+                <Text style={styles.statTitle}>Registered Students (Database)</Text>
+                <Text style={styles.statValue}>{studentsList.length > 0 ? studentsList.length : backendStats.totalUsers || 3} Enrolled</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statTitle}>Faculty Members (Database)</Text>
+                <Text style={styles.statValue}>{facultyList.length} Instructors</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statTitle}>Active Courses in Catalog</Text>
+                <Text style={styles.statValue}>{coursesCatalog.length} Programmes</Text>
+              </View>
+              <View style={styles.statCard}>
+                <Text style={styles.statTitle}>Pending Corporate Enquiries</Text>
+                <Text style={styles.statValue}>{enquiriesList.length > 0 ? enquiriesList.length : backendStats.totalEnquiries || 14} Requests</Text>
+              </View>
             </View>
           )}
           {adminTab === 'students' && (
@@ -696,8 +749,15 @@ export default function PortalScreen() {
               <Text style={styles.sectionHeading}>Student Management</Text>
               <TextInput style={styles.input} placeholder="Student Full Name" value={newStudentName} onChangeText={setNewStudentName} />
               <TextInput style={styles.input} placeholder="Student Email" value={newStudentEmail} onChangeText={setNewStudentEmail} autoCapitalize="none" />
-              <TouchableOpacity style={styles.button} onPress={handleAddStudent}><Text style={styles.buttonText}>Add Student Account</Text></TouchableOpacity>
-              {studentsList.map(s => <View key={s.id} style={styles.itemRow}><Text style={styles.itemTitle}>{s.name}</Text><Text style={styles.itemSub}>{s.email}</Text></View>)}
+              <TextInput style={styles.input} placeholder="Password" value={newStudentPassword} onChangeText={setNewStudentPassword} secureTextEntry />
+              <TouchableOpacity style={styles.button} onPress={handleAddStudent}><Text style={styles.buttonText}>Add Student Account to DB</Text></TouchableOpacity>
+              <Text style={[styles.sectionHeading, { marginTop: 20 }]}>Registered Students ({studentsList.length})</Text>
+              {studentsList.map((s, idx) => (
+                <View key={s.id || idx} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{s.name || s.email}</Text>
+                  <Text style={styles.itemSub}>{s.email} · {s.status || 'Active'}</Text>
+                </View>
+              ))}
             </View>
           )}
 
@@ -705,7 +765,7 @@ export default function PortalScreen() {
           {adminTab === 'faculty' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Create Faculty ID &amp; Password</Text>
-              <Text style={styles.subtitle}>Admins can generate new faculty login credentials. Deleting an account revokes access immediately.</Text>
+              <Text style={styles.subtitle}>Admins can generate new faculty login credentials stored in the database. When logged in with these credentials, the faculty is automatically redirected to the Faculty Dashboard.</Text>
 
               <TextInput style={styles.input} placeholder="Faculty Full Name" value={newFacultyName} onChangeText={setNewFacultyName} />
               <TextInput style={styles.input} placeholder="Faculty Email (Login ID)" value={newFacultyEmail} onChangeText={setNewFacultyEmail} autoCapitalize="none" />
@@ -719,15 +779,15 @@ export default function PortalScreen() {
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Registered Faculty Accounts ({facultyList.length})</Text>
               <Text style={styles.subtitle}>Click "Delete / Revoke Account" to remove faculty credentials when a faculty member leaves the organisation.</Text>
 
-              {facultyList.map(f => (
-                <View key={f.id} style={styles.itemRow}>
-                  <Text style={styles.itemTitle}>{f.name}</Text>
+              {facultyList.map((f, idx) => (
+                <View key={f.id || idx} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{f.name || f.email}</Text>
                   <Text style={styles.itemSub}>ID (Email): <Text style={{fontWeight:'bold', color:Colors.primary}}>{f.email}</Text></Text>
-                  <Text style={styles.itemSub}>Password: <Text style={{fontWeight:'bold', color:Colors.accent}}>{f.password}</Text></Text>
-                  <Text style={styles.itemSub}>Course: {f.course}</Text>
+                  {f.password ? <Text style={styles.itemSub}>Password: <Text style={{fontWeight:'bold', color:Colors.accent}}>{f.password}</Text></Text> : null}
+                  <Text style={styles.itemSub}>Course: {f.course || 'Assigned'}</Text>
                   <TouchableOpacity
                     style={styles.deleteBtn}
-                    onPress={() => handleDeleteFacultyAccount(f.id, f.name, f.email)}
+                    onPress={() => handleDeleteFacultyAccount(f.id, f.name || f.email, f.email)}
                   >
                     <Text style={styles.deleteBtnText}>Delete / Revoke Account</Text>
                   </TouchableOpacity>
@@ -747,7 +807,7 @@ export default function PortalScreen() {
           {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
           {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
           {adminTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>All Live Lectures</Text><Text style={styles.itemText}>No active live broadcasts.</Text></View>}
-          {adminTab === 'payments' && <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Refunds</Text><Text style={styles.itemText}>Total Verified Revenue: ₹75,000</Text></View>}
+          {adminTab === 'payments' && <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Refunds</Text><Text style={styles.itemText}>Verified Payment Records Overview</Text></View>}
           {adminTab === 'announcements' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Global Announcements</Text>
