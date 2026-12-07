@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, Linking } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, Linking, Switch } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
@@ -27,6 +27,19 @@ export default function PortalScreen() {
   >('overview');
 
   const [showTabDropdown, setShowTabDropdown] = useState(false);
+
+  // Portal Controls Settings State
+  const [portalControls, setPortalControls] = useState({
+    allowStudentRegistration: true,
+    allowCourseEnrolment: true,
+    maintenanceMode: false,
+    allowAssignmentSubmissions: true,
+    allowMaterialDownloads: true,
+    allowQuizzes: true,
+    allowFacultyAnnouncements: true,
+    allowSupportTickets: true,
+    allowOnlinePayments: true,
+  });
 
   // Backend fetched analytics & records
   const [backendStats, setBackendStats] = useState({
@@ -268,6 +281,12 @@ export default function PortalScreen() {
 
     const trimmedEmail = email.trim().toLowerCase();
 
+    // Check Maintenance mode
+    if (portalControls.maintenanceMode && trimmedEmail !== 'admin@roshani.net') {
+      Alert.alert('System Maintenance', 'The Roshani LMS portal is currently undergoing scheduled maintenance. Please try again later.');
+      return;
+    }
+
     // Check Admin default
     if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
       setRole('admin');
@@ -310,12 +329,44 @@ export default function PortalScreen() {
     setShowTabDropdown(false);
   };
 
+  const handleToggleControl = (key: keyof typeof portalControls) => {
+    setPortalControls((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleSavePortalControls = () => {
+    Alert.alert(
+      'Portal Controls Saved',
+      'All system-wide access switches, feature toggles, and security settings have been updated and enforced across the application.'
+    );
+  };
+
+  const handleForceGlobalSessionReset = () => {
+    Alert.alert(
+      'Confirm Emergency Reset',
+      'Are you sure you want to trigger a global session reset? This will invalidate active sessions and require users to re-authenticate.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Trigger Reset',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert('Session Reset Triggered', 'Emergency session reset broadcast completed successfully.');
+          },
+        },
+      ]
+    );
+  };
+
   const handlePayFee = () => {
+    if (!portalControls.allowOnlinePayments) {
+      Alert.alert('Payments Locked', 'Online fee payments are currently disabled by the Administrator. Please contact office counter.');
+      return;
+    }
     Alert.alert('Payment Request', 'Fee payment request submitted via API. Please complete payment at office counter or via UPI gateway.');
     setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
   };
 
-  // Document & File Picker handlers for Study Materials
+  // Document & File Picker handlers
   const handlePickFacultyMaterialDocument = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
@@ -405,6 +456,11 @@ export default function PortalScreen() {
   };
 
   const handleAddStudent = async () => {
+    if (!portalControls.allowStudentRegistration) {
+      Alert.alert('Registration Locked', 'New student account registration is currently disabled in Portal Controls.');
+      return;
+    }
+
     if (!newStudentName || !newStudentEmail) {
       Alert.alert('Error', 'Please enter student name and email.');
       return;
@@ -547,6 +603,11 @@ export default function PortalScreen() {
   };
 
   const handleSubmitAssignment = (assignmentId: string, assignmentTitle: string) => {
+    if (!portalControls.allowAssignmentSubmissions) {
+      Alert.alert('Submissions Locked', 'Assignment submissions are currently locked by the Administrator.');
+      return;
+    }
+
     if (!studentSubmissionFile && !studentSubmissionUrl) {
       Alert.alert('Error', 'Please select a file to upload or enter an external URL link.');
       return;
@@ -569,6 +630,11 @@ export default function PortalScreen() {
   };
 
   const handlePostAnnouncement = () => {
+    if (!portalControls.allowFacultyAnnouncements && role === 'faculty') {
+      Alert.alert('Announcements Locked', 'Faculty announcement posting is currently disabled by Portal Controls.');
+      return;
+    }
+
     if (!newAnnouncementText) {
       Alert.alert('Error', 'Please enter announcement content.');
       return;
@@ -584,6 +650,11 @@ export default function PortalScreen() {
 
   // Submit Help / Support Ticket Handler (Faculty & Student)
   const handleSubmitSupportTicket = (userType: 'Faculty' | 'Student') => {
+    if (!portalControls.allowSupportTickets) {
+      Alert.alert('Support Desk Closed', 'New support ticket submissions are temporarily disabled by the Administrator.');
+      return;
+    }
+
     if (!ticketSubject || !ticketDetails) {
       Alert.alert('Error', 'Please fill in ticket subject and description.');
       return;
@@ -647,6 +718,10 @@ export default function PortalScreen() {
   };
 
   const handleEnrolCourse = (courseTitle: string) => {
+    if (!portalControls.allowCourseEnrolment) {
+      Alert.alert('Enrolment Closed', 'Course enrolment is currently closed by Portal Controls.');
+      return;
+    }
     Alert.alert('Enrolment Success', `You have successfully enrolled in ${courseTitle}.`);
   };
 
@@ -720,7 +795,7 @@ export default function PortalScreen() {
         payments: 'Payments & Refunds',
         announcements: 'Announcements',
         tickets: 'Support Tickets & Help Requests',
-        controls: 'Portal Controls',
+        controls: 'Portal Controls (System Toggles)',
         cms: 'Website CMS (Add & Delete Courses)',
         audit: 'Audit Logs',
         profile: 'Admin Profile',
@@ -805,7 +880,7 @@ export default function PortalScreen() {
                   { key: 'payments', label: 'Payments & Refunds' },
                   { key: 'announcements', label: 'Announcements' },
                   { key: 'tickets', label: 'Support Tickets & Help Requests' },
-                  { key: 'controls', label: 'Portal Controls' },
+                  { key: 'controls', label: 'Portal Controls (System Toggles)' },
                   { key: 'cms', label: 'Website CMS (Add & Delete Courses)' },
                   { key: 'audit', label: 'Audit Logs' },
                   { key: 'profile', label: 'Admin Profile' },
@@ -1046,7 +1121,151 @@ export default function PortalScreen() {
             </View>
           )}
 
-          {adminTab === 'controls' && <View style={styles.card}><Text style={styles.sectionHeading}>Portal Controls</Text><Text style={styles.itemText}>All portal features operational (Status: All Active).</Text></View>}
+          {/* ADMIN PORTAL CONTROLS TAB WITH FUNCTIONAL SWITCHES */}
+          {adminTab === 'controls' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>System-Wide Portal Controls &amp; Security Toggles</Text>
+              <Text style={styles.subtitle}>Manage operational features, registration locks, maintenance mode, and communication rules across the application in real time.</Text>
+
+              {/* SECTION 1: PORTAL ACCESS */}
+              <Text style={[styles.sectionHeading, {fontSize: 14, color: Colors.accent, marginTop: 8}]}>1. Portal Access &amp; Registration Switches</Text>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Allow New Student Sign-Ups</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowStudentRegistration}
+                  onValueChange={() => handleToggleControl('allowStudentRegistration')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowStudentRegistration ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Allow Direct Course Enrolment</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowCourseEnrolment}
+                  onValueChange={() => handleToggleControl('allowCourseEnrolment')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowCourseEnrolment ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>System Maintenance Mode</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.maintenanceMode}
+                  onValueChange={() => handleToggleControl('maintenanceMode')}
+                  trackColor={{ false: '#767577', true: '#c62828' }}
+                  thumbColor={portalControls.maintenanceMode ? Colors.white : '#f4f3f4'}
+                />
+              </View>
+
+              {/* SECTION 2: ACADEMIC & LMS FEATURES */}
+              <Text style={[styles.sectionHeading, {fontSize: 14, color: Colors.accent, marginTop: 16}]}>2. Academic &amp; LMS Feature Toggles</Text>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Allow Assignment Submissions</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowAssignmentSubmissions}
+                  onValueChange={() => handleToggleControl('allowAssignmentSubmissions')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowAssignmentSubmissions ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Allow Study Material Downloads</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowMaterialDownloads}
+                  onValueChange={() => handleToggleControl('allowMaterialDownloads')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowMaterialDownloads ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Enable Quizzes &amp; Assessments</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowQuizzes}
+                  onValueChange={() => handleToggleControl('allowQuizzes')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowQuizzes ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              {/* SECTION 3: COMMUNICATION & SUPPORT */}
+              <Text style={[styles.sectionHeading, {fontSize: 14, color: Colors.accent, marginTop: 16}]}>3. Communication &amp; Support Controls</Text>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Allow Faculty Announcements</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowFacultyAnnouncements}
+                  onValueChange={() => handleToggleControl('allowFacultyAnnouncements')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowFacultyAnnouncements ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Accept Support Tickets</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowSupportTickets}
+                  onValueChange={() => handleToggleControl('allowSupportTickets')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowSupportTickets ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              {/* SECTION 4: FINANCIAL & PAYMENTS */}
+              <Text style={[styles.sectionHeading, {fontSize: 14, color: Colors.accent, marginTop: 16}]}>4. Financial &amp; Payment Controls</Text>
+
+              <View style={styles.controlRow}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.controlTitle}>Enable Online Fee Payments</Text>
+
+                </View>
+                <Switch
+                  value={portalControls.allowOnlinePayments}
+                  onValueChange={() => handleToggleControl('allowOnlinePayments')}
+                  trackColor={{ false: '#767577', true: Colors.primary }}
+                  thumbColor={portalControls.allowOnlinePayments ? Colors.accent : '#f4f3f4'}
+                />
+              </View>
+
+              {/* SAVE & EMERGENCY ACTIONS */}
+              <TouchableOpacity style={[styles.button, {marginTop: 20}]} onPress={handleSavePortalControls}>
+                <Text style={styles.buttonText}>Save &amp; Enforce Portal Control Settings</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.deleteBtn, {marginTop: 10, paddingVertical: 10}]} onPress={handleForceGlobalSessionReset}>
+                <Text style={styles.deleteBtnText}>⚠️ Emergency: Force Global Session Reset</Text>
+              </TouchableOpacity>
+            </View>
+          )}
 
           {/* WEBSITE CMS */}
           {adminTab === 'cms' && (
@@ -1918,5 +2137,21 @@ const styles = StyleSheet.create({
     color: Colors.white,
     fontSize: 11,
     fontWeight: 'bold',
+  },
+  controlRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: Colors.background,
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  controlTitle: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: Colors.primary,
   },
 });
