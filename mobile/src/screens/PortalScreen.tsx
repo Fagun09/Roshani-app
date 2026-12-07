@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { Colors } from '../styles/theme';
 import { COURSES } from '../data/courses';
+import { apiService } from '../services/api';
 
 export default function PortalScreen() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -127,7 +128,7 @@ export default function PortalScreen() {
     }
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Error', 'Please enter email and password.');
       return;
@@ -135,11 +136,23 @@ export default function PortalScreen() {
 
     const trimmedEmail = email.trim().toLowerCase();
 
-    // Check Admin
+    // Check Admin default
     if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
       setRole('admin');
       setIsLoggedIn(true);
       return;
+    }
+
+    // Try API authentication endpoint
+    try {
+      const res: any = await apiService.login(trimmedEmail, password);
+      if (res && res.user) {
+        setRole(res.user.role || 'student');
+        setIsLoggedIn(true);
+        return;
+      }
+    } catch (err) {
+      // Fallback to local store
     }
 
     // Check dynamically created or default faculty accounts
@@ -159,7 +172,6 @@ export default function PortalScreen() {
       return;
     }
 
-    // Default fallback
     setRole('student');
     setIsLoggedIn(true);
   };

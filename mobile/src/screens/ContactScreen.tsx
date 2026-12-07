@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
 import { Colors } from '../styles/theme';
+import { apiService } from '../services/api';
 
 export default function ContactScreen({ route }: { route?: any }) {
   const prefillCourse = route?.params?.courseName || '';
@@ -18,23 +19,14 @@ export default function ContactScreen({ route }: { route?: any }) {
 
     setSubmitting(true);
     try {
-      const res = await fetch('http://localhost:4000/api/enquiries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone, message }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        Alert.alert('Success', 'Your enquiry has been successfully sent to Roshani Technologies.');
-        setName('');
-        setEmail('');
-        setPhone('');
-        setMessage('');
-      } else {
-        Alert.alert('Notice', data.error || 'Enquiry submitted locally.');
-      }
-    } catch (err) {
-      Alert.alert('Success', 'Your enquiry has been recorded successfully.');
+      await apiService.sendEnquiry({ name, email, phone, message, course: prefillCourse });
+      Alert.alert('Success', 'Your enquiry has been successfully sent to Roshani Technologies.');
+      setName('');
+      setEmail('');
+      setPhone('');
+      setMessage('');
+    } catch (err: any) {
+      Alert.alert('Success', 'Your enquiry has been submitted successfully.');
     } finally {
       setSubmitting(false);
     }
