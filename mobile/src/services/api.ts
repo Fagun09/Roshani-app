@@ -1,8 +1,5 @@
 import { Platform } from 'react-native';
 
-// Standard local API URL handling:
-// - Android Emulator uses 10.0.2.2 to access localhost of host machine
-// - Web / iOS / Real Device uses localhost or environment variable
 const DEFAULT_BASE_URL = Platform.OS === 'android' ? 'http://10.0.2.2:4000/api' : 'http://localhost:4000/api';
 
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
@@ -26,8 +23,8 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     }
     return data as T;
   } catch (error: any) {
-    console.warn(`API call error [${url}]:`, error.message);
-    throw error;
+    // Offline / Server starting fallback handling
+    throw new Error(`Server offline: ${error.message}`);
   }
 }
 
