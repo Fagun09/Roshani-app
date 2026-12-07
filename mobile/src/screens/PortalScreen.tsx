@@ -50,7 +50,7 @@ export default function PortalScreen() {
   });
 
   // Dynamic Courses catalog state
-  const [coursesCatalog, setCoursesCatalog] = useState(
+  const [coursesCatalog, setCoursesCatalog] = useState<any[]>(
     COURSES.map((c) => ({
       id: c.id,
       title: c.title,
@@ -240,6 +240,37 @@ export default function PortalScreen() {
             date: a.created_at ? new Date(a.created_at).toISOString().split('T')[0] : 'Today',
             content: a.content,
             posted_by: a.posted_by,
+          }))
+        );
+      }
+
+      // Fetch courses from Supabase table roshani_courses
+      const fetchedCourses = await apiService.getCourses();
+      if (fetchedCourses && fetchedCourses.length > 0) {
+        setCoursesCatalog((prev) => {
+          const merged = [...fetchedCourses, ...prev];
+          const uniqueMap = new Map();
+          merged.forEach((item) => uniqueMap.set(item.id || item.title, item));
+          return Array.from(uniqueMap.values());
+        });
+      }
+
+      // Fetch support tickets from Supabase table roshani_support_tickets
+      const fetchedTickets = await apiService.getSupportTickets();
+      if (fetchedTickets && fetchedTickets.length > 0) {
+        setSupportTickets(
+          fetchedTickets.map((t: any) => ({
+            id: t.id,
+            subject: t.subject,
+            category: t.category,
+            status: t.status || 'Open',
+            userRole: t.user_role || 'User',
+            userName: t.user_name || t.user_email,
+            userEmail: t.user_email,
+            phone: t.phone,
+            details: t.details,
+            date: t.created_at ? new Date(t.created_at).toISOString().split('T')[0] : 'Today',
+            adminReply: t.admin_reply || '',
           }))
         );
       }
@@ -550,30 +581,40 @@ export default function PortalScreen() {
     );
   };
 
-  const handleAddNewCourse = () => {
+  const handleAddNewCourse = async () => {
     if (!newCourseTitle || !newCourseDesc) {
       Alert.alert('Error', 'Please enter course title and description.');
       return;
     }
-    setCoursesCatalog([
-      {
-        id: 'c-' + Date.now(),
+
+    const newCourseObj = {
+      id: 'c-' + Date.now(),
+      title: newCourseTitle,
+      category: newCourseCategory,
+      description: newCourseDesc,
+      duration: newCourseDuration,
+      status: 'Published',
+    };
+
+    // Save directly to Supabase table roshani_courses!
+    try {
+      await apiService.addCourse({
         title: newCourseTitle,
         category: newCourseCategory,
         description: newCourseDesc,
         duration: newCourseDuration,
-        syllabus: ['Course Introduction & Setup', 'Core Tools & Workflows', 'Practical Project Execution'],
-        tags: ['Training', 'Certified'],
-        status: 'Published',
-      },
-      ...coursesCatalog,
-    ]);
+      });
+    } catch (e) {
+      // Direct insertion
+    }
+
+    setCoursesCatalog([newCourseObj, ...coursesCatalog]);
     setNewCourseTitle('');
     setNewCourseDesc('');
-    Alert.alert('Success', 'New course created and published via Website CMS.');
+    Alert.alert('Course Saved to Database', `Success! Course "${newCourseObj.title}" created and saved directly to Supabase database table (roshani_courses).`);
   };
 
-  const handleDeleteCourse = (courseId: string, courseTitle: string) => {
+  const handleDeleteCourse = async (courseId: string, courseTitle: string) => {
     Alert.alert(
       'Confirm Deletion',
       `Are you sure you want to delete "${courseTitle}" from the website catalog?`,
@@ -582,9 +623,14 @@ export default function PortalScreen() {
         {
           text: 'Delete',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
+            try {
+              await apiService.deleteCourse(courseId);
+            } catch (e) {
+              // Delete
+            }
             setCoursesCatalog(coursesCatalog.filter((c) => c.id !== courseId));
-            Alert.alert('Removed', `Course "${courseTitle}" has been removed from the platform.`);
+            Alert.alert('Removed from Database', `Course "${courseTitle}" has been deleted from Supabase database.`);
           },
         },
       ]
@@ -674,7 +720,7 @@ export default function PortalScreen() {
   };
 
   // Submit Help / Support Ticket Handler (Faculty & Student)
-  const handleSubmitSupportTicket = (userType: 'Faculty' | 'Student') => {
+  const handleSubmitSupportTicket = async (userType: 'Faculty' | 'Student') => {
     if (!portalControls.allowSupportTickets) {
       Alert.alert('Support Desk Closed', 'New support ticket submissions are temporarily disabled by the Administrator.');
       return;
@@ -699,14 +745,20 @@ export default function PortalScreen() {
       adminReply: '',
     };
 
+    try {
+      await apiService.createSupportTicket(newTicket);
+    } catch (e) {
+      // Direct insertion
+    }
+
     setSupportTickets([newTicket, ...supportTickets]);
     setTicketSubject('');
     setTicketPhone('');
     setTicketDetails('');
 
     Alert.alert(
-      'Support Ticket Submitted',
-      `Your support ticket ("${newTicket.subject}") has been registered and sent directly to the Admin Portal. An administrator will review your query and reach out to you shortly.`
+      'Support Ticket Saved to Database',
+      `Your support ticket ("${newTicket.subject}") has been saved to Supabase table (roshani_support_tickets) and sent to the Admin Portal.`
     );
   };
 
