@@ -87,26 +87,6 @@ Roshani-main/
 
 ---
 
-## ⚙️ Environment Variables Setup
-
-### 1. Root `.env` (Ignored by git):
-```env
-DATABASE_URL=postgresql://postgres:<your_password>@db.kcfiouejnkqlpqhexyih.supabase.co:5432/postgres
-POSTGRES_URL=postgresql://postgres:<your_password>@db.kcfiouejnkqlpqhexyih.supabase.co:5432/postgres
-SUPABASE_URL=https://kcfiouejnkqlpqhexyih.supabase.co
-SUPABASE_SECRET_KEY=<your_supabase_secret_key>
-SUPABASE_PUBLISHABLE_KEY=<your_supabase_publishable_key>
-AUTH_SECRET=roshani-technologies-session-secret-2026
-```
-
-### 2. Mobile `.env` (`mobile/.env` - Ignored by git):
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://kcfiouejnkqlpqhexyih.supabase.co
-EXPO_PUBLIC_SUPABASE_ANON_KEY=<your_supabase_publishable_key>
-```
-
----
-
 ## 🚀 Running the Project Locally
 
 ### 1. Start the Backend API Server (Port 4000):
