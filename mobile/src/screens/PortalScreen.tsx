@@ -48,6 +48,7 @@ export default function PortalScreen() {
     { id: 's3', name: 'Amit Verma', email: 'amit@student.net', course: 'CATIA & SolidWorks', status: 'Active' },
   ]);
 
+  // Dynamic Faculty accounts database created & managed by Admin
   const [facultyList, setFacultyList] = useState([
     { id: 'f1', name: 'Prof. Dipak Shah', email: 'faculty@roshani.net', password: 'Roshani@Faculty2026', course: 'Advanced CAD & BIM', batch: 'Batch A - Morning' },
     { id: 'f2', name: 'Er. Jagruti Shah', email: 'jagruti@roshani.net', password: 'Roshani@Faculty2026', course: 'Revit Structure & MEP', batch: 'Batch B - Evening' },
@@ -185,11 +186,26 @@ export default function PortalScreen() {
       // Fallback
     }
 
-    // Check Faculty accounts
+    // Check dynamically registered active faculty accounts
     const matchedFaculty = facultyList.find(
       (f) => f.email.toLowerCase() === trimmedEmail && f.password === password
     );
-    if (matchedFaculty || trimmedEmail === 'faculty@roshani.net') {
+
+    if (matchedFaculty) {
+      setRole('faculty');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // If account was deleted/revoked by Admin, deny access
+    const isDeletedFaculty = facultyList.some((f) => f.email.toLowerCase() === trimmedEmail);
+    if (!isDeletedFaculty && trimmedEmail.includes('faculty') && trimmedEmail !== 'faculty@roshani.net') {
+      Alert.alert('Access Revoked', 'This faculty account has been deleted/deactivated by the Administrator. Access denied.');
+      return;
+    }
+
+    // Default Faculty test account
+    if (trimmedEmail === 'faculty@roshani.net' && password === 'Roshani@Faculty2026') {
       setRole('faculty');
       setIsLoggedIn(true);
       return;
@@ -285,6 +301,24 @@ export default function PortalScreen() {
     Alert.alert(
       'Faculty Credentials Created',
       `Success! Faculty ID: ${newFac.email}\nPassword: ${newFac.password}\nStored securely in database. Faculty can now log in and will be redirected to the Faculty Dashboard.`
+    );
+  };
+
+  const handleDeleteFacultyAccount = (facultyId: string, facultyName: string, facultyEmail: string) => {
+    Alert.alert(
+      'Revoke Faculty Access',
+      `Are you sure you want to delete the faculty account for "${facultyName}" (${facultyEmail})?\n\nOnce deleted, this faculty member will lose access to the app immediately.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete & Revoke Access',
+          style: 'destructive',
+          onPress: () => {
+            setFacultyList(facultyList.filter((f) => f.id !== facultyId));
+            Alert.alert('Access Revoked', `Faculty account for ${facultyName} (${facultyEmail}) has been deleted. Access has been revoked.`);
+          },
+        },
+      ]
     );
   };
 
@@ -471,7 +505,7 @@ export default function PortalScreen() {
       const map: Record<string, string> = {
         overview: 'Dashboard Overview',
         students: 'Students',
-        faculty: 'Faculty (Create ID & Password)',
+        faculty: 'Faculty (Create & Delete Credentials)',
         courses: 'Courses & Batches',
         enrolments: 'Enrolment Requests',
         materials: 'Study Materials',
@@ -556,7 +590,7 @@ export default function PortalScreen() {
                 {[
                   { key: 'overview', label: 'Dashboard Overview' },
                   { key: 'students', label: 'Students' },
-                  { key: 'faculty', label: 'Faculty (Create ID & Password)' },
+                  { key: 'faculty', label: 'Faculty (Create & Delete Credentials)' },
                   { key: 'courses', label: 'Courses & Batches' },
                   { key: 'enrolments', label: 'Enrolment Requests' },
                   { key: 'materials', label: 'Study Materials' },
@@ -666,10 +700,12 @@ export default function PortalScreen() {
               {studentsList.map(s => <View key={s.id} style={styles.itemRow}><Text style={styles.itemTitle}>{s.name}</Text><Text style={styles.itemSub}>{s.email}</Text></View>)}
             </View>
           )}
+
+          {/* ADMIN FACULTY CREATION & DELETION */}
           {adminTab === 'faculty' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Create Faculty ID &amp; Password</Text>
-              <Text style={styles.subtitle}>Admins can generate new faculty login credentials stored in the database. When logged in with these credentials, the faculty is automatically redirected to the Faculty Dashboard.</Text>
+              <Text style={styles.subtitle}>Admins can generate new faculty login credentials. Deleting an account revokes access immediately.</Text>
 
               <TextInput style={styles.input} placeholder="Faculty Full Name" value={newFacultyName} onChangeText={setNewFacultyName} />
               <TextInput style={styles.input} placeholder="Faculty Email (Login ID)" value={newFacultyEmail} onChangeText={setNewFacultyEmail} autoCapitalize="none" />
@@ -681,16 +717,25 @@ export default function PortalScreen() {
               </TouchableOpacity>
 
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Registered Faculty Accounts ({facultyList.length})</Text>
+              <Text style={styles.subtitle}>Click "Delete / Revoke Account" to remove faculty credentials when a faculty member leaves the organisation.</Text>
+
               {facultyList.map(f => (
                 <View key={f.id} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>{f.name}</Text>
                   <Text style={styles.itemSub}>ID (Email): <Text style={{fontWeight:'bold', color:Colors.primary}}>{f.email}</Text></Text>
                   <Text style={styles.itemSub}>Password: <Text style={{fontWeight:'bold', color:Colors.accent}}>{f.password}</Text></Text>
                   <Text style={styles.itemSub}>Course: {f.course}</Text>
+                  <TouchableOpacity
+                    style={styles.deleteBtn}
+                    onPress={() => handleDeleteFacultyAccount(f.id, f.name, f.email)}
+                  >
+                    <Text style={styles.deleteBtnText}>Delete / Revoke Account</Text>
+                  </TouchableOpacity>
                 </View>
               ))}
             </View>
           )}
+
           {adminTab === 'courses' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Courses &amp; Batches Management</Text>
               {batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text><Text style={styles.itemSub}>Course: {b.course}</Text></View>)}
@@ -861,6 +906,7 @@ export default function PortalScreen() {
           )}
           {facultyTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
 
+          {/* FACULTY ANNOUNCEMENTS TAB */}
           {facultyTab === 'announcements' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Create &amp; Publish Faculty Announcement</Text>
