@@ -922,7 +922,7 @@ export default function PortalScreen() {
                   ) : null}
 
                   <Text style={[styles.label, {marginTop: 8}]}>Action: Change Ticket Status</Text>
-                  <View style={{flexDirection: 'row', gap: 6, marginBottom: 10}}>
+                  <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10}}>
                     <TouchableOpacity style={[styles.smallBtn, {backgroundColor: '#e65100'}]} onPress={() => handleUpdateTicketStatus(t.id, 'In Progress')}>
                       <Text style={styles.smallBtnText}>Set In Progress</Text>
                     </TouchableOpacity>
@@ -1140,7 +1140,7 @@ export default function PortalScreen() {
               />
 
               <Text style={styles.label}>Select Category:</Text>
-              <View style={{flexDirection: 'row', gap: 6, marginBottom: 12}}>
+              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12}}>
                 {['Technical Support', 'Academic Query', 'LMS Access', 'Other'].map((cat) => (
                   <TouchableOpacity
                     key={cat}
@@ -1303,7 +1303,7 @@ export default function PortalScreen() {
               />
 
               <Text style={styles.label}>Select Category:</Text>
-              <View style={{flexDirection: 'row', gap: 6, marginBottom: 12}}>
+              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12}}>
                 {['Academic Query', 'Technical Support', 'Payment Inquiry', 'General'].map((cat) => (
                   <TouchableOpacity
                     key={cat}
@@ -1624,6 +1624,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     marginRight: 6,
+    marginBottom: 6,
   },
   courseChipActive: {
     backgroundColor: Colors.primary,
