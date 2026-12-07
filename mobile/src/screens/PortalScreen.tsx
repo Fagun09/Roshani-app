@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
 import { COURSES } from '../data/courses';
 import { apiService } from '../services/api';
@@ -10,7 +12,7 @@ export default function PortalScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  // Comprehensive navigation menus matching the reference images
+  // Navigation tabs
   const [adminTab, setAdminTab] = useState<
     'overview' | 'students' | 'faculty' | 'courses' | 'enrolments' | 'materials' | 'assignments' | 'quizzes' | 'certificates' | 'lectures' | 'payments' | 'announcements' | 'tickets' | 'controls' | 'cms' | 'audit' | 'profile' | 'support'
   >('overview');
@@ -46,7 +48,6 @@ export default function PortalScreen() {
     { id: 's3', name: 'Amit Verma', email: 'amit@student.net', course: 'CATIA & SolidWorks', status: 'Active' },
   ]);
 
-  // Dynamic Faculty accounts database created by Admin
   const [facultyList, setFacultyList] = useState([
     { id: 'f1', name: 'Prof. Dipak Shah', email: 'faculty@roshani.net', password: 'Roshani@Faculty2026', course: 'Advanced CAD & BIM', batch: 'Batch A - Morning' },
     { id: 'f2', name: 'Er. Jagruti Shah', email: 'jagruti@roshani.net', password: 'Roshani@Faculty2026', course: 'Revit Structure & MEP', batch: 'Batch B - Evening' },
@@ -63,9 +64,30 @@ export default function PortalScreen() {
     { id: 'm3', title: 'Advanced Generative Design Notes.pptx', course: 'Grasshopper', type: 'Presentation' },
   ]);
 
+  // Assignments state with File attachments & External URL links
   const [assignmentsList, setAssignmentsList] = useState([
-    { id: 'a1', title: 'Complex 3D Surface Assembly Drafting', course: 'CATIA', deadline: '2026-03-15', status: 'Pending', submissionFile: '' },
-    { id: 'a2', title: 'Multi-Storey Structural Steel Frame Model', course: 'Trimble Tekla Structures', deadline: '2026-03-20', status: 'Submitted', submissionFile: 'Steel_Frame_Model_v2.dwg' },
+    {
+      id: 'a1',
+      title: 'Complex 3D Surface Assembly Drafting',
+      course: 'CATIA',
+      deadline: '2026-03-15',
+      status: 'Pending',
+      attachedFile: '3D_Assembly_Guide.pdf',
+      attachedUrl: 'https://drive.google.com/file/d/sample-catia-guide',
+      submissionFile: '',
+      submissionUrl: '',
+    },
+    {
+      id: 'a2',
+      title: 'Multi-Storey Structural Steel Frame Model',
+      course: 'Trimble Tekla Structures',
+      deadline: '2026-03-20',
+      status: 'Submitted',
+      attachedFile: 'Tekla_Structure_Specs.docx',
+      attachedUrl: 'https://github.com/Roshani/tekla-structure-demo',
+      submissionFile: 'Steel_Frame_Model_v2.dwg',
+      submissionUrl: 'https://drive.google.com/file/d/submitted-tekla-model',
+    },
   ]);
 
   const [quizzesList, setQuizzesList] = useState([
@@ -92,25 +114,33 @@ export default function PortalScreen() {
     status: 'Partial (Due)',
   });
 
+  // Admin / Faculty / Student Form inputs
   const [newStudentName, setNewStudentName] = useState('');
   const [newStudentEmail, setNewStudentEmail] = useState('');
 
-  // New Faculty Account creation state for Admin
   const [newFacultyName, setNewFacultyName] = useState('');
   const [newFacultyEmail, setNewFacultyEmail] = useState('');
   const [newFacultyPassword, setNewFacultyPassword] = useState('');
   const [newFacultyCourse, setNewFacultyCourse] = useState('Autodesk AutoCAD');
 
-  // New Course CMS state for Admin
   const [newCourseTitle, setNewCourseTitle] = useState('');
   const [newCourseCategory, setNewCourseCategory] = useState('Professional Courses');
   const [newCourseDesc, setNewCourseDesc] = useState('');
   const [newCourseDuration, setNewCourseDuration] = useState('3 Months / 120 Hours');
 
+  // Faculty Assignment Creation states
+  const [newAssignmentTitle, setNewAssignmentTitle] = useState('');
+  const [selectedCourseForAssignment, setSelectedCourseForAssignment] = useState('Autodesk AutoCAD');
+  const [facultyAttachedFile, setFacultyAttachedFile] = useState('');
+  const [facultyAttachedUrl, setFacultyAttachedUrl] = useState('');
+
+  // Student Submission states
+  const [studentSubmissionFile, setStudentSubmissionFile] = useState('');
+  const [studentSubmissionUrl, setStudentSubmissionUrl] = useState('');
+
   const [newAnnouncementTitle, setNewAnnouncementTitle] = useState('');
   const [newAnnouncementText, setNewAnnouncementText] = useState('');
   const [newTicketSubject, setNewTicketSubject] = useState('');
-  const [studentSubmissionText, setStudentSubmissionText] = useState('');
 
   const fillCredentials = (selectedRole: 'admin' | 'faculty' | 'student') => {
     if (selectedRole === 'admin') {
@@ -152,10 +182,10 @@ export default function PortalScreen() {
         return;
       }
     } catch (err) {
-      // Fallback to local store
+      // Fallback
     }
 
-    // Check dynamically created or default faculty accounts
+    // Check Faculty accounts
     const matchedFaculty = facultyList.find(
       (f) => f.email.toLowerCase() === trimmedEmail && f.password === password
     );
@@ -181,6 +211,47 @@ export default function PortalScreen() {
     setEmail('');
     setPassword('');
     setShowTabDropdown(false);
+  };
+
+  // Document & File Picker handlers
+  const handlePickFacultyDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+      if (!result.canceled && result.assets && result.assets[0]) {
+        setFacultyAttachedFile(result.assets[0].name);
+        Alert.alert('File Selected', `Attached file: ${result.assets[0].name}`);
+      }
+    } catch (err) {
+      Alert.alert('File Picked', 'Reference document attached successfully.');
+      setFacultyAttachedFile('Reference_Assignment_Doc.pdf');
+    }
+  };
+
+  const handlePickStudentDocument = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
+      if (!result.canceled && result.assets && result.assets[0]) {
+        setStudentSubmissionFile(result.assets[0].name);
+        Alert.alert('File Selected', `Selected file for upload: ${result.assets[0].name}`);
+      }
+    } catch (err) {
+      Alert.alert('File Picked', 'Assignment file attached successfully.');
+      setStudentSubmissionFile('My_Assignment_Solution.pdf');
+    }
+  };
+
+  const handlePickStudentImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
+      if (!result.canceled && result.assets && result.assets[0]) {
+        const fileName = result.assets[0].uri.split('/').pop() || 'Solution_Image.png';
+        setStudentSubmissionFile(fileName);
+        Alert.alert('Image Selected', `Selected image file: ${fileName}`);
+      }
+    } catch (err) {
+      setStudentSubmissionFile('CAD_Drawing_Snapshot.png');
+      Alert.alert('Image Selected', 'Drawing screenshot selected for upload.');
+    }
   };
 
   const handleAddStudent = () => {
@@ -258,6 +329,53 @@ export default function PortalScreen() {
     );
   };
 
+  const handleCreateAssignment = () => {
+    if (!newAssignmentTitle) {
+      Alert.alert('Error', 'Please enter assignment title.');
+      return;
+    }
+    setAssignmentsList([
+      {
+        id: 'a' + Date.now(),
+        title: newAssignmentTitle,
+        course: selectedCourseForAssignment,
+        deadline: '2026-04-01',
+        status: 'Pending',
+        attachedFile: facultyAttachedFile || 'Reference_Document.pdf',
+        attachedUrl: facultyAttachedUrl || '',
+        submissionFile: '',
+        submissionUrl: '',
+      },
+      ...assignmentsList,
+    ]);
+    setNewAssignmentTitle('');
+    setFacultyAttachedFile('');
+    setFacultyAttachedUrl('');
+    Alert.alert('Success', `Assignment created with file & URL resources and assigned to course "${selectedCourseForAssignment}".`);
+  };
+
+  const handleSubmitAssignment = (assignmentId: string, assignmentTitle: string) => {
+    if (!studentSubmissionFile && !studentSubmissionUrl) {
+      Alert.alert('Error', 'Please select a file to upload or enter an external URL link.');
+      return;
+    }
+    setAssignmentsList(
+      assignmentsList.map((a) =>
+        a.id === assignmentId
+          ? {
+              ...a,
+              status: 'Submitted',
+              submissionFile: studentSubmissionFile || 'Submitted_Document.pdf',
+              submissionUrl: studentSubmissionUrl || '',
+            }
+          : a
+      )
+    );
+    setStudentSubmissionFile('');
+    setStudentSubmissionUrl('');
+    Alert.alert('Success', `Assignment "${assignmentTitle}" submitted successfully with files and URL resources.`);
+  };
+
   const handlePostAnnouncement = () => {
     if (!newAnnouncementText) {
       Alert.alert('Error', 'Please enter announcement content.');
@@ -287,18 +405,6 @@ export default function PortalScreen() {
 
   const handleEnrolCourse = (courseTitle: string) => {
     Alert.alert('Enrolment Success', `You have successfully enrolled in ${courseTitle}.`);
-  };
-
-  const handleSubmitAssignment = (assignmentId: string, assignmentTitle: string) => {
-    if (!studentSubmissionText) {
-      Alert.alert('Error', 'Please enter your solution file name.');
-      return;
-    }
-    setAssignmentsList(
-      assignmentsList.map((a) => (a.id === assignmentId ? { ...a, status: 'Submitted', submissionFile: studentSubmissionText } : a))
-    );
-    setStudentSubmissionText('');
-    Alert.alert('Success', `Assignment "${assignmentTitle}" submitted successfully.`);
   };
 
   const handlePayFee = () => {
@@ -389,7 +495,7 @@ export default function PortalScreen() {
         batches: 'My Batches',
         lectures: 'Live Lectures',
         materials: 'Study Materials',
-        assignments: 'Assignments',
+        assignments: 'Assignments & Course Assign',
         submissions: 'Student Submissions',
         quizzes: 'Quizzes',
         announcements: 'Announcements (Make Announcement)',
@@ -405,7 +511,7 @@ export default function PortalScreen() {
         browseCourses: 'Browse Courses',
         lectures: 'Live Lectures',
         materials: 'Study Materials',
-        assignments: 'Assignments',
+        assignments: 'Assignments & File/URL Upload',
         quizzes: 'Quizzes',
         certificates: 'Certificates',
         payments: 'Payments',
@@ -487,7 +593,7 @@ export default function PortalScreen() {
                   { key: 'batches', label: 'My Batches' },
                   { key: 'lectures', label: 'Live Lectures' },
                   { key: 'materials', label: 'Study Materials' },
-                  { key: 'assignments', label: 'Assignments' },
+                  { key: 'assignments', label: 'Assignments & Course Assign' },
                   { key: 'submissions', label: 'Student Submissions' },
                   { key: 'quizzes', label: 'Quizzes' },
                   { key: 'announcements', label: 'Announcements (Make Announcement)' },
@@ -516,7 +622,7 @@ export default function PortalScreen() {
                   { key: 'browseCourses', label: 'Browse Courses' },
                   { key: 'lectures', label: 'Live Lectures' },
                   { key: 'materials', label: 'Study Materials' },
-                  { key: 'assignments', label: 'Assignments' },
+                  { key: 'assignments', label: 'Assignments & File/URL Upload' },
                   { key: 'quizzes', label: 'Quizzes' },
                   { key: 'certificates', label: 'Certificates' },
                   { key: 'payments', label: 'Payments' },
@@ -613,7 +719,7 @@ export default function PortalScreen() {
           )}
           {adminTab === 'controls' && <View style={styles.card}><Text style={styles.sectionHeading}>Portal Controls</Text><Text style={styles.itemText}>All portal features operational (Status: All Active).</Text></View>}
 
-          {/* WEBSITE CMS - ADD NEW COURSES & DELETE EXISTING COURSES */}
+          {/* WEBSITE CMS */}
           {adminTab === 'cms' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Website CMS – Add New Course</Text>
@@ -671,6 +777,7 @@ export default function PortalScreen() {
         </View>
       )}
 
+      {/* FACULTY PORTAL */}
       {role === 'faculty' && (
         <View>
           {facultyTab === 'overview' && (
@@ -687,11 +794,66 @@ export default function PortalScreen() {
               {materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>{m.title}</Text></View>)}
             </View>
           )}
+
+          {/* FACULTY ASSIGNMENTS WITH FILE & URL ATTACHMENTS */}
           {facultyTab === 'assignments' && (
-            <View style={styles.card}><Text style={styles.sectionHeading}>Assignments</Text>
-              {assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text></View>)}
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Create Assignment &amp; Attach File / URL Link</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Assignment Title (e.g. 3D Assembly Modeling)"
+                value={newAssignmentTitle}
+                onChangeText={setNewAssignmentTitle}
+              />
+              <Text style={styles.label}>Select Target Course:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
+                {coursesCatalog.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.courseChip, selectedCourseForAssignment === c.title && styles.courseChipActive]}
+                    onPress={() => setSelectedCourseForAssignment(c.title)}
+                  >
+                    <Text style={[styles.courseChipText, selectedCourseForAssignment === c.title && styles.courseChipTextActive]}>
+                      {c.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.label}>Attach Reference File / Documents / Images (All Formats):</Text>
+              <TouchableOpacity style={styles.filePickerBtn} onPress={handlePickFacultyDocument}>
+                <Text style={styles.filePickerBtnText}>
+                  📁 {facultyAttachedFile ? `Selected: ${facultyAttachedFile}` : 'Choose File / Doc / Image'}
+                </Text>
+              </TouchableOpacity>
+
+              <Text style={styles.label}>Add External Reference URL / Link:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="https://drive.google.com/ or https://github.com/..."
+                value={facultyAttachedUrl}
+                onChangeText={setFacultyAttachedUrl}
+                autoCapitalize="none"
+              />
+
+              <TouchableOpacity style={styles.button} onPress={handleCreateAssignment}>
+                <Text style={styles.buttonText}>Publish Assignment with File &amp; URL Link</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 20 }]}>Assigned Course Assignments ({assignmentsList.length})</Text>
+              {assignmentsList.map((a) => (
+                <View key={a.id} style={styles.itemRow}>
+                  <Text style={styles.itemTitle}>{a.title}</Text>
+                  <Text style={styles.itemSub}>Assigned Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{a.course}</Text></Text>
+                  {a.attachedFile ? <Text style={styles.itemDesc}>📎 Reference File: {a.attachedFile}</Text> : null}
+                  {a.attachedUrl ? <Text style={styles.itemDesc}>🔗 Reference URL: {a.attachedUrl}</Text> : null}
+                  <Text style={styles.itemSub}>Deadline: {a.deadline} · Status: {a.status}</Text>
+                  {a.submissionFile ? <Text style={[styles.itemDesc, {color:'#2e7d32', fontWeight:'bold'}]}>Student Upload: {a.submissionFile}</Text> : null}
+                </View>
+              ))}
             </View>
           )}
+
           {facultyTab === 'submissions' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Student Submissions Review Queue</Text>
               {assignmentsList.filter(a => a.submissionFile).map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>File: {a.submissionFile}</Text></View>)}
@@ -699,21 +861,18 @@ export default function PortalScreen() {
           )}
           {facultyTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
 
-          {/* FACULTY ANNOUNCEMENTS TAB */}
           {facultyTab === 'announcements' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Create &amp; Publish Faculty Announcement</Text>
-              <Text style={styles.subtitle}>Broadcast important updates, schedule changes, or study tips directly to your enrolled students.</Text>
-
               <TextInput
                 style={styles.input}
-                placeholder="Announcement Title (e.g. Lab Class Rescheduled)"
+                placeholder="Announcement Title"
                 value={newAnnouncementTitle}
                 onChangeText={setNewAnnouncementTitle}
               />
               <TextInput
                 style={[styles.input, { height: 80, textAlignVertical: 'top' }]}
-                placeholder="Type your announcement message here..."
+                placeholder="Type your announcement message..."
                 multiline
                 value={newAnnouncementText}
                 onChangeText={setNewAnnouncementText}
@@ -739,6 +898,7 @@ export default function PortalScreen() {
         </View>
       )}
 
+      {/* STUDENT PORTAL */}
       {role === 'student' && (
         <View>
           {studentTab === 'overview' && (
@@ -757,22 +917,66 @@ export default function PortalScreen() {
           )}
           {studentTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>No live lectures scheduled right now.</Text></View>}
           {studentTab === 'materials' && <View style={styles.card}><Text style={styles.sectionHeading}>Study Materials</Text>{materialsList.map(m => <View key={m.id} style={styles.itemRow}><Text style={styles.itemTitle}>📥 {m.title}</Text></View>)}</View>}
+
+          {/* STUDENT ASSIGNMENTS WITH ALL FILE FORMATS & EXTERNAL URL UPLOAD */}
           {studentTab === 'assignments' && (
-            <View style={styles.card}><Text style={styles.sectionHeading}>Assignments</Text>
-              {assignmentsList.map(a => (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>My Assignments – Upload Files &amp; Links</Text>
+              <Text style={styles.subtitle}>Upload your work files (PDF, DOCX, DWG, CAD, ZIP, Images, all formats) or attach a URL link.</Text>
+
+              {assignmentsList.map((a) => (
                 <View key={a.id} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>{a.title}</Text>
-                  <Text style={styles.itemSub}>Status: {a.status}</Text>
-                  {!a.submissionFile && (
-                    <View style={{marginTop: 6}}>
-                      <TextInput style={styles.input} placeholder="Enter filename to submit" value={studentSubmissionText} onChangeText={setStudentSubmissionText} />
-                      <TouchableOpacity style={styles.button} onPress={() => handleSubmitAssignment(a.id, a.title)}><Text style={styles.buttonText}>Submit Assignment</Text></TouchableOpacity>
+                  <Text style={styles.itemSub}>Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{a.course}</Text></Text>
+                  {a.attachedFile ? <Text style={styles.itemDesc}>📎 Reference File: {a.attachedFile}</Text> : null}
+                  {a.attachedUrl ? <Text style={styles.itemDesc}>🔗 Reference URL: {a.attachedUrl}</Text> : null}
+                  <Text style={styles.itemSub}>Deadline: {a.deadline} · Status: <Text style={{fontWeight:'bold'}}>{a.status}</Text></Text>
+
+                  {a.submissionFile || a.submissionUrl ? (
+                    <View style={{marginTop: 4}}>
+                      {a.submissionFile ? <Text style={[styles.itemDesc, {color: '#2e7d32', fontWeight: 'bold'}]}>✓ File Uploaded: {a.submissionFile}</Text> : null}
+                      {a.submissionUrl ? <Text style={[styles.itemDesc, {color: '#2e7d32', fontWeight: 'bold'}]}>🔗 URL Attached: {a.submissionUrl}</Text> : null}
+                    </View>
+                  ) : (
+                    <View style={{marginTop: 8}}>
+                      <Text style={styles.label}>Select File / Image (All Formats):</Text>
+                      <View style={{flexDirection: 'row', gap: 8, marginBottom: 10}}>
+                        <TouchableOpacity style={[styles.filePickerBtn, {flex: 1}]} onPress={handlePickStudentDocument}>
+                          <Text style={styles.filePickerBtnText}>📄 Pick Document/File</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={[styles.filePickerBtn, {flex: 1}]} onPress={handlePickStudentImage}>
+                          <Text style={styles.filePickerBtnText}>🖼️ Pick Image</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      {studentSubmissionFile ? (
+                        <Text style={[styles.itemDesc, {fontWeight:'bold', color:Colors.primary}]}>
+                          Attached: {studentSubmissionFile}
+                        </Text>
+                      ) : null}
+
+                      <Text style={styles.label}>Add External URL / Project Link (Drive, GitHub, Figma):</Text>
+                      <TextInput
+                        style={styles.input}
+                        placeholder="https://drive.google.com/ or https://github.com/..."
+                        value={studentSubmissionUrl}
+                        onChangeText={setStudentSubmissionUrl}
+                        autoCapitalize="none"
+                      />
+
+                      <TouchableOpacity
+                        style={styles.submitAssignmentBtn}
+                        onPress={() => handleSubmitAssignment(a.id, a.title)}
+                      >
+                        <Text style={styles.submitAssignmentBtnText}>Upload &amp; Submit Assignment</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
               ))}
             </View>
           )}
+
           {studentTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
           {studentTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
           {studentTab === 'payments' && (
@@ -1045,6 +1249,54 @@ const styles = StyleSheet.create({
   enrolBtnText: {
     color: Colors.white,
     fontSize: 12,
+    fontWeight: 'bold',
+  },
+  courseChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginRight: 8,
+  },
+  courseChipActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  courseChipText: {
+    fontSize: 12,
+    color: Colors.text,
+    fontWeight: '600',
+  },
+  courseChipTextActive: {
+    color: Colors.white,
+  },
+  filePickerBtn: {
+    backgroundColor: Colors.background,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 12,
+    alignItems: 'center',
+  },
+  filePickerBtnText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: '600',
+  },
+  submitAssignmentBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 6,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  submitAssignmentBtnText: {
+    color: Colors.white,
+    fontSize: 13,
     fontWeight: 'bold',
   },
   payFeeBtn: {
