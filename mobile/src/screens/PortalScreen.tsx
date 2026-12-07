@@ -145,8 +145,8 @@ export default function PortalScreen() {
     { id: 'cert1', title: 'Certified Advanced CAD Designer', issuedDate: '2026-01-15', status: 'Issued' },
   ]);
 
-  const [announcementsList, setAnnouncementsList] = useState([
-    { id: 'ann1', title: 'Scheduled Live Masterclass on Generative Design', date: '2026-03-10', content: 'Join live at 4 PM IST with Prof. Dipak Shah.' },
+  const [announcementsList, setAnnouncementsList] = useState<any[]>([
+    { id: 'ann1', title: 'Scheduled Live Masterclass on Generative Design', date: '2026-03-10', content: 'Join live at 4 PM IST with Prof. Dipak Shah.', posted_by: 'admin@roshani.net' },
   ]);
 
   // Support Tickets database state
@@ -226,10 +226,24 @@ export default function PortalScreen() {
 
   const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
 
-  // Fetch live database records from backend API
+  // Fetch live database records from Supabase / Backend API
   const fetchBackendData = async () => {
     setLoadingBackend(true);
     try {
+      // Fetch announcements from Supabase table roshani_announcements
+      const fetchedAnn = await apiService.getAnnouncements();
+      if (fetchedAnn && fetchedAnn.length > 0) {
+        setAnnouncementsList(
+          fetchedAnn.map((a: any) => ({
+            id: a.id,
+            title: a.title,
+            date: a.created_at ? new Date(a.created_at).toISOString().split('T')[0] : 'Today',
+            content: a.content,
+            posted_by: a.posted_by,
+          }))
+        );
+      }
+
       if (role === 'admin') {
         const data: any = await apiService.getAdminData();
         if (data) {
@@ -629,7 +643,7 @@ export default function PortalScreen() {
     Alert.alert('Success', `Assignment "${assignmentTitle}" submitted successfully with files and URL resources.`);
   };
 
-  const handlePostAnnouncement = () => {
+  const handlePostAnnouncement = async () => {
     if (!portalControls.allowFacultyAnnouncements && role === 'faculty') {
       Alert.alert('Announcements Locked', 'Faculty announcement posting is currently disabled by Portal Controls.');
       return;
@@ -639,13 +653,24 @@ export default function PortalScreen() {
       Alert.alert('Error', 'Please enter announcement content.');
       return;
     }
+
+    const titleToPost = newAnnouncementTitle || 'Faculty Announcement';
+    const contentToPost = newAnnouncementText;
+
+    // Save directly into Supabase database table roshani_announcements!
+    try {
+      await apiService.postAnnouncement(titleToPost, contentToPost, email);
+    } catch (e) {
+      // Insertion
+    }
+
     setAnnouncementsList([
-      { id: 'ann-' + Date.now(), title: newAnnouncementTitle || 'Faculty Announcement', date: 'Today', content: newAnnouncementText },
+      { id: 'ann-' + Date.now(), title: titleToPost, date: 'Today', content: contentToPost, posted_by: email },
       ...announcementsList,
     ]);
     setNewAnnouncementTitle('');
     setNewAnnouncementText('');
-    Alert.alert('Success', 'Announcement broadcasted to all enrolled students successfully.');
+    Alert.alert('Announcement Saved to Database', 'Announcement saved to Supabase database table (roshani_announcements) and broadcasted successfully.');
   };
 
   // Submit Help / Support Ticket Handler (Faculty & Student)

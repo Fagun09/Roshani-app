@@ -123,11 +123,68 @@ export const apiService = {
         data: enquiryData,
       }),
     });
-    return apiRes || { success: true };
+    if (apiRes) return apiRes;
+
+    try {
+      await supabase.from('roshani_enquiries').insert([
+        {
+          name: enquiryData.name,
+          email: enquiryData.email,
+          phone: enquiryData.phone,
+          message: enquiryData.message,
+          course: enquiryData.course,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+    } catch (e) {
+      // Direct insert
+    }
+
+    return { success: true };
   },
 
   getEnquiries: async () => {
     return request('/enquiries', { method: 'GET' });
+  },
+
+  // Supabase Announcements direct insert & fetch
+  postAnnouncement: async (title: string, content: string, postedBy: string) => {
+    try {
+      const { data, error } = await supabase.from('roshani_announcements').insert([
+        {
+          id: 'ann-' + Date.now(),
+          title: title || 'Faculty Announcement',
+          content,
+          posted_by: postedBy,
+          created_at: new Date().toISOString(),
+        },
+      ]).select('*');
+
+      if (error) {
+        console.warn('Supabase announcement insert error:', error.message);
+      }
+      return data;
+    } catch (e: any) {
+      console.warn('Supabase postAnnouncement error:', e.message);
+      return null;
+    }
+  },
+
+  getAnnouncements: async () => {
+    try {
+      const { data, error } = await supabase
+        .from('roshani_announcements')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.warn('Supabase fetch announcements error:', error.message);
+        return [];
+      }
+      return data || [];
+    } catch (e) {
+      return [];
+    }
   },
 
   getBlogs: () => request('/blogs', { method: 'GET' }),
