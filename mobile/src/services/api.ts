@@ -16,7 +16,6 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
       ...(currentAuthToken ? { Authorization: `Bearer ${currentAuthToken}`, Cookie: `auth_token=${currentAuthToken}` } : {}),
       ...options.headers,
     },
-    credentials: 'include',
     ...options,
   };
 

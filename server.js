@@ -42,10 +42,12 @@ const API_HANDLERS = {
 };
 
 const server = http.createServer(async (req, res) => {
-  // Global CORS Headers for Expo Web / mobile client requests
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  // Echo request origin to allow credentials mode: 'include' from browser fetch
+  const requestOrigin = req.headers.origin || "http://localhost:8081";
+  res.setHeader("Access-Control-Allow-Origin", requestOrigin);
+  res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, X-Requested-With, Cookie");
 
   // Handle HTTP OPTIONS preflight immediately
   if (req.method === "OPTIONS") {
