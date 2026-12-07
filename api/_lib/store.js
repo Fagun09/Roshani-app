@@ -1050,15 +1050,19 @@ async function supabaseGet() {
   const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || !secret) return null;
 
-  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
-    },
-  });
-  if (!res.ok) throw new Error(`Supabase GET error: ${res.status}`);
-  const rows = await res.json();
-  return rows && rows[0] ? rows[0].data : undefined;
+  try {
+    const res = await fetch(`${baseUrl}/rest/v1/roshani_store?id=eq.${encodeURIComponent(KV_KEY)}&select=data`, {
+      headers: {
+        apikey: secret,
+        Authorization: `Bearer ${secret}`,
+      },
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return rows && rows[0] ? rows[0].data : undefined;
+  } catch (e) {
+    return null;
+  }
 }
 
 async function supabaseUpsert(table, rows, conflictCol = "id") {
@@ -1066,19 +1070,22 @@ async function supabaseUpsert(table, rows, conflictCol = "id") {
   const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || !secret || !rows || !rows.length) return;
 
-  const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
-    method: "POST",
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
-    },
-    body: JSON.stringify(rows),
-  });
-  if (!res.ok) {
-    const msg = await res.text().catch(() => "");
-    console.error(`Supabase ${table} sync error:`, res.status, msg);
+  try {
+    const res = await fetch(`${baseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
+      method: "POST",
+      headers: {
+        apikey: secret,
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify(rows),
+    });
+    if (!res.ok) {
+      // Direct catch
+    }
+  } catch (e) {
+    // Direct catch
   }
 }
 
@@ -1087,21 +1094,25 @@ async function supabaseSet(db) {
   const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || !secret) return false;
 
-  const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
-    method: "POST",
-    headers: {
-      apikey: secret,
-      Authorization: `Bearer ${secret}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=minimal",
-    },
-    body: JSON.stringify({
-      id: KV_KEY,
-      data: db,
-      updated_at: new Date().toISOString(),
-    }),
-  });
-  if (!res.ok) throw new Error(`Supabase SET error: ${res.status}`);
+  try {
+    const res = await fetch(`${baseUrl}/rest/v1/roshani_store?on_conflict=id`, {
+      method: "POST",
+      headers: {
+        apikey: secret,
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        id: KV_KEY,
+        data: db,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    if (!res.ok) return false;
+  } catch (e) {
+    return false;
+  }
 
   // Also sync structured tables so rows are visible in Supabase Table Editor
   const userRows = (db.users || []).map((u) => ({
