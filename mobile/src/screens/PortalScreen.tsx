@@ -108,8 +108,34 @@ export default function PortalScreen() {
     { id: 'ann1', title: 'Scheduled Live Masterclass on Generative Design', date: '2026-03-10', content: 'Join live at 4 PM IST with Prof. Dipak Shah.' },
   ]);
 
+  // Support Tickets database state
   const [supportTickets, setSupportTickets] = useState([
-    { id: 't1', subject: 'Doubt regarding Revit Family parameter linking', status: 'Open', user: 'Rahul Sharma' },
+    {
+      id: 't1',
+      subject: 'Doubt regarding Revit Family parameter linking',
+      category: 'Academic Query',
+      status: 'Open',
+      userRole: 'Student',
+      userName: 'Rahul Sharma',
+      userEmail: 'rahul@student.net',
+      phone: '+91 98765 43210',
+      details: 'Need assistance with formula constraints in parametric Revit window families.',
+      date: '2026-03-02',
+      adminReply: '',
+    },
+    {
+      id: 't2',
+      subject: 'Lab Software License Access Key Requirement',
+      category: 'Technical Support',
+      status: 'In Progress',
+      userRole: 'Faculty',
+      userName: 'Prof. Dipak Shah',
+      userEmail: 'faculty@roshani.net',
+      phone: '+91 98123 45678',
+      details: 'Requesting renewal for CATIA V6 network license keys for Batch A morning sessions.',
+      date: '2026-03-03',
+      adminReply: 'Admin team is verifying license allocation with software vendor.',
+    },
   ]);
 
   const [feeDetails, setFeeDetails] = useState({
@@ -144,7 +170,15 @@ export default function PortalScreen() {
 
   const [newAnnouncementTitle, setNewAnnouncementTitle] = useState('');
   const [newAnnouncementText, setNewAnnouncementText] = useState('');
-  const [newTicketSubject, setNewTicketSubject] = useState('');
+
+  // Support Ticket Form inputs for Faculty and Students
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketCategory, setTicketCategory] = useState('Technical Support');
+  const [ticketPhone, setTicketPhone] = useState('');
+  const [ticketDetails, setTicketDetails] = useState('');
+
+  // Admin Reply state
+  const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
 
   // Fetch live database records from backend API
   const fetchBackendData = async () => {
@@ -217,7 +251,7 @@ export default function PortalScreen() {
         return;
       }
     } catch (err) {
-      // Fallback to local user store
+      // Fallback
     }
 
     // Check registered active faculty accounts
@@ -295,7 +329,6 @@ export default function PortalScreen() {
       return;
     }
 
-    // Register via Backend API
     try {
       await apiService.register(newStudentName, newStudentEmail, newStudentPassword || 'Student@2026', 'student');
       Alert.alert('Success', 'Student account registered and saved to database.');
@@ -318,7 +351,6 @@ export default function PortalScreen() {
       return;
     }
 
-    // Register Faculty via Backend API
     try {
       await apiService.register(newFacultyName, newFacultyEmail, newFacultyPassword, 'faculty');
       Alert.alert('Success', 'Faculty credentials registered and saved in database.');
@@ -469,17 +501,61 @@ export default function PortalScreen() {
     Alert.alert('Success', 'Announcement broadcasted to all enrolled students successfully.');
   };
 
-  const handleCreateTicket = () => {
-    if (!newTicketSubject) {
-      Alert.alert('Error', 'Please enter your support query.');
+  // Submit Help / Support Ticket Handler (Faculty & Student)
+  const handleSubmitSupportTicket = (userType: 'Faculty' | 'Student') => {
+    if (!ticketSubject || !ticketDetails) {
+      Alert.alert('Error', 'Please fill in ticket subject and description.');
       return;
     }
-    setSupportTickets([
-      { id: 't-' + Date.now(), subject: newTicketSubject, status: 'Open', user: email },
-      ...supportTickets,
-    ]);
-    setNewTicketSubject('');
-    Alert.alert('Success', 'Support ticket submitted. Our technical team will respond shortly.');
+
+    const newTicket = {
+      id: 't-' + Date.now(),
+      subject: ticketSubject,
+      category: ticketCategory,
+      status: 'Open',
+      userRole: userType,
+      userName: userType === 'Faculty' ? 'Faculty Member' : 'Student Learner',
+      userEmail: email,
+      phone: ticketPhone || '+91 98765 00000',
+      details: ticketDetails,
+      date: new Date().toISOString().split('T')[0],
+      adminReply: '',
+    };
+
+    setSupportTickets([newTicket, ...supportTickets]);
+    setTicketSubject('');
+    setTicketPhone('');
+    setTicketDetails('');
+
+    Alert.alert(
+      'Support Ticket Submitted',
+      `Your support ticket ("${newTicket.subject}") has been registered and sent directly to the Admin Portal. An administrator will review your query and reach out to you shortly.`
+    );
+  };
+
+  // Admin Ticket Status & Reply Handlers
+  const handleUpdateTicketStatus = (ticketId: string, newStatus: string) => {
+    setSupportTickets(
+      supportTickets.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t))
+    );
+    Alert.alert('Status Updated', `Ticket status updated to "${newStatus}".`);
+  };
+
+  const handleSendAdminReply = (ticketId: string) => {
+    const replyText = replyTextMap[ticketId];
+    if (!replyText) {
+      Alert.alert('Error', 'Please type a reply message to reach out to the user.');
+      return;
+    }
+
+    setSupportTickets(
+      supportTickets.map((t) =>
+        t.id === ticketId ? { ...t, adminReply: replyText, status: 'In Progress' } : t
+      )
+    );
+
+    setReplyTextMap({ ...replyTextMap, [ticketId]: '' });
+    Alert.alert('Reply Sent', 'Your reply has been sent and is now visible to the user in their portal.');
   };
 
   const handleEnrolCourse = (courseTitle: string) => {
@@ -555,7 +631,7 @@ export default function PortalScreen() {
         lectures: 'All Lectures',
         payments: 'Payments & Refunds',
         announcements: 'Announcements',
-        tickets: 'Support Tickets',
+        tickets: 'Support Tickets & Help Requests',
         controls: 'Portal Controls',
         cms: 'Website CMS (Add & Delete Courses)',
         audit: 'Audit Logs',
@@ -575,7 +651,7 @@ export default function PortalScreen() {
         announcements: 'Announcements (Make Announcement)',
         progress: 'Student Progress',
         profile: 'Faculty Profile',
-        support: 'Help & Support',
+        support: 'Help & Support (Submit Query to Admin)',
       };
       return map[facultyTab] || 'Dashboard';
     } else {
@@ -591,7 +667,7 @@ export default function PortalScreen() {
         payments: 'Payments',
         notifications: 'Notifications',
         profile: 'My Profile',
-        support: 'Help & Support',
+        support: 'Help & Support (Submit Query to Admin)',
       };
       return map[studentTab] || 'Dashboard';
     }
@@ -640,7 +716,7 @@ export default function PortalScreen() {
                   { key: 'lectures', label: 'All Lectures' },
                   { key: 'payments', label: 'Payments & Refunds' },
                   { key: 'announcements', label: 'Announcements' },
-                  { key: 'tickets', label: 'Support Tickets' },
+                  { key: 'tickets', label: 'Support Tickets & Help Requests' },
                   { key: 'controls', label: 'Portal Controls' },
                   { key: 'cms', label: 'Website CMS (Add & Delete Courses)' },
                   { key: 'audit', label: 'Audit Logs' },
@@ -673,7 +749,7 @@ export default function PortalScreen() {
                   { key: 'announcements', label: 'Announcements (Make Announcement)' },
                   { key: 'progress', label: 'Student Progress' },
                   { key: 'profile', label: 'Faculty Profile' },
-                  { key: 'support', label: 'Help & Support' },
+                  { key: 'support', label: 'Help & Support (Submit Query to Admin)' },
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
@@ -702,7 +778,7 @@ export default function PortalScreen() {
                   { key: 'payments', label: 'Payments' },
                   { key: 'notifications', label: 'Notifications' },
                   { key: 'profile', label: 'My Profile' },
-                  { key: 'support', label: 'Help & Support' },
+                  { key: 'support', label: 'Help & Support (Submit Query to Admin)' },
                 ].map((item) => (
                   <TouchableOpacity
                     key={item.key}
@@ -739,8 +815,8 @@ export default function PortalScreen() {
                 <Text style={styles.statValue}>{coursesCatalog.length} Programmes</Text>
               </View>
               <View style={styles.statCard}>
-                <Text style={styles.statTitle}>Pending Corporate Enquiries</Text>
-                <Text style={styles.statValue}>{enquiriesList.length > 0 ? enquiriesList.length : backendStats.totalEnquiries || 14} Requests</Text>
+                <Text style={styles.statTitle}>Support Tickets Received</Text>
+                <Text style={styles.statValue}>{supportTickets.length} Support Requests</Text>
               </View>
             </View>
           )}
@@ -817,11 +893,59 @@ export default function PortalScreen() {
               {announcementsList.map(an => <View key={an.id} style={styles.itemRow}><Text style={styles.itemTitle}>{an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}
             </View>
           )}
+
+          {/* ADMIN SUPPORT TICKETS SECTION - VISIBLE HELP REQUESTS FROM FACULTY & STUDENTS */}
           {adminTab === 'tickets' && (
-            <View style={styles.card}><Text style={styles.sectionHeading}>Support Tickets</Text>
-              {supportTickets.map(t => <View key={t.id} style={styles.itemRow}><Text style={styles.itemTitle}>{t.subject}</Text><Text style={styles.itemSub}>User: {t.user} · Status: {t.status}</Text></View>)}
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Help Requests &amp; Support Tickets ({supportTickets.length})</Text>
+              <Text style={styles.subtitle}>All queries submitted by Faculty members and Students appear here in real time so that Administrators can review details, update ticket status, and reach out directly.</Text>
+
+              {supportTickets.map((t) => (
+                <View key={t.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6}}>
+                    <Text style={styles.itemTitle}>{t.subject}</Text>
+                    <View style={[styles.statusBadge, t.status === 'Open' ? styles.statusOpen : t.status === 'In Progress' ? styles.statusProgress : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{t.status}</Text>
+                    </View>
+                  </View>
+
+                  <Text style={styles.itemSub}>From: <Text style={{fontWeight: 'bold', color: Colors.primary}}>{t.userName || t.userEmail}</Text> ({t.userRole || 'User'})</Text>
+                  <Text style={styles.itemSub}>Email / ID: {t.userEmail} · Phone: {t.phone}</Text>
+                  <Text style={styles.itemSub}>Category: {t.category} · Date: {t.date}</Text>
+                  <Text style={[styles.itemDesc, {marginTop: 6, fontStyle: 'italic'}]}>"{t.details}"</Text>
+
+                  {t.adminReply ? (
+                    <View style={styles.replyBox}>
+                      <Text style={styles.replyTitle}>💬 Admin Reply / Reach Out Note:</Text>
+                      <Text style={styles.replyText}>{t.adminReply}</Text>
+                    </View>
+                  ) : null}
+
+                  <Text style={[styles.label, {marginTop: 8}]}>Action: Change Ticket Status</Text>
+                  <View style={{flexDirection: 'row', gap: 6, marginBottom: 10}}>
+                    <TouchableOpacity style={[styles.smallBtn, {backgroundColor: '#e65100'}]} onPress={() => handleUpdateTicketStatus(t.id, 'In Progress')}>
+                      <Text style={styles.smallBtnText}>Set In Progress</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.smallBtn, {backgroundColor: '#2e7d32'}]} onPress={() => handleUpdateTicketStatus(t.id, 'Resolved')}>
+                      <Text style={styles.smallBtnText}>Set Resolved</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.label}>Reach Out / Reply Message to {t.userRole}:</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Type your response / resolution message..."
+                    value={replyTextMap[t.id] || ''}
+                    onChangeText={(txt) => setReplyTextMap({ ...replyTextMap, [t.id]: txt })}
+                  />
+                  <TouchableOpacity style={styles.submitAssignmentBtn} onPress={() => handleSendAdminReply(t.id)}>
+                    <Text style={styles.submitAssignmentBtnText}>Send Response / Reach Out</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
             </View>
           )}
+
           {adminTab === 'controls' && <View style={styles.card}><Text style={styles.sectionHeading}>Portal Controls</Text><Text style={styles.itemText}>All portal features operational (Status: All Active).</Text></View>}
 
           {/* WEBSITE CMS */}
@@ -1000,7 +1124,77 @@ export default function PortalScreen() {
 
           {facultyTab === 'progress' && <View style={styles.card}><Text style={styles.sectionHeading}>Student Progress</Text><Text style={styles.itemText}>Overall completion rate: 92%</Text></View>}
           {facultyTab === 'profile' && <View style={styles.card}><Text style={styles.sectionHeading}>Faculty Profile</Text><Text style={styles.itemText}>Instructor Account ({email})</Text></View>}
-          {facultyTab === 'support' && <View style={styles.card}><Text style={styles.sectionHeading}>Help &amp; Support</Text><Text style={styles.itemText}>Contact academic coordinator.</Text></View>}
+
+          {/* FACULTY HELP & SUPPORT FORM */}
+          {facultyTab === 'support' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Faculty Help &amp; Support Request</Text>
+              <Text style={styles.subtitle}>If you need any academic, technical, or administrative assistance, fill out this form. Your request will be sent directly to the Admin Portal so an administrator can review and reach out to you.</Text>
+
+              <Text style={styles.label}>Issue / Subject *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Need Software License Renewal / Class Conflict"
+                value={ticketSubject}
+                onChangeText={setTicketSubject}
+              />
+
+              <Text style={styles.label}>Select Category:</Text>
+              <View style={{flexDirection: 'row', gap: 6, marginBottom: 12}}>
+                {['Technical Support', 'Academic Query', 'LMS Access', 'Other'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.courseChip, ticketCategory === cat && styles.courseChipActive]}
+                    onPress={() => setTicketCategory(cat)}
+                  >
+                    <Text style={[styles.courseChipText, ticketCategory === cat && styles.courseChipTextActive]}>{cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.label}>Contact Phone Number:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="+91 98765 43210"
+                keyboardType="phone-pad"
+                value={ticketPhone}
+                onChangeText={setTicketPhone}
+              />
+
+              <Text style={styles.label}>Detailed Explanation / Requirements *</Text>
+              <TextInput
+                style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
+                placeholder="Describe what help you need from the administration..."
+                multiline
+                value={ticketDetails}
+                onChangeText={setTicketDetails}
+              />
+
+              <TouchableOpacity style={styles.button} onPress={() => handleSubmitSupportTicket('Faculty')}>
+                <Text style={styles.buttonText}>Submit Support Ticket to Admin</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Your Submitted Tickets ({supportTickets.filter(t => t.userEmail === email || t.userRole === 'Faculty').length})</Text>
+              {supportTickets.filter(t => t.userEmail === email || t.userRole === 'Faculty').map((t) => (
+                <View key={t.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={styles.itemTitle}>{t.subject}</Text>
+                    <View style={[styles.statusBadge, t.status === 'Open' ? styles.statusOpen : t.status === 'In Progress' ? styles.statusProgress : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{t.status}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.itemSub}>Category: {t.category} · Date: {t.date}</Text>
+                  <Text style={styles.itemDesc}>"{t.details}"</Text>
+                  {t.adminReply ? (
+                    <View style={styles.replyBox}>
+                      <Text style={styles.replyTitle}>💬 Admin Response:</Text>
+                      <Text style={styles.replyText}>{t.adminReply}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
         </View>
       )}
 
@@ -1093,10 +1287,75 @@ export default function PortalScreen() {
           )}
           {studentTab === 'notifications' && <View style={styles.card}><Text style={styles.sectionHeading}>Notifications / Announcements</Text>{announcementsList.map(an => <View key={an.id} style={styles.itemRow}><Text style={styles.itemTitle}>📢 {an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}</View>}
           {studentTab === 'profile' && <View style={styles.card}><Text style={styles.sectionHeading}>My Profile</Text><Text style={styles.itemText}>Name: Rahul Sharma\nEmail: rahul@student.net\nProfile Completion: 40%</Text></View>}
+
+          {/* STUDENT HELP & SUPPORT FORM */}
           {studentTab === 'support' && (
-            <View style={styles.card}><Text style={styles.sectionHeading}>Help &amp; Support</Text>
-              <TextInput style={styles.input} placeholder="Describe your query..." value={newTicketSubject} onChangeText={setNewTicketSubject} />
-              <TouchableOpacity style={styles.button} onPress={handleCreateTicket}><Text style={styles.buttonText}>Submit Support Ticket</Text></TouchableOpacity>
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Student Help &amp; Support Request</Text>
+              <Text style={styles.subtitle}>Fill out this form if you have doubts, payment questions, or technical issues. Your request will be sent directly to the Admin Portal so the team can reach out to help you.</Text>
+
+              <Text style={styles.label}>Subject / Issue Title *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Need help with Revit assignment submission"
+                value={ticketSubject}
+                onChangeText={setTicketSubject}
+              />
+
+              <Text style={styles.label}>Select Category:</Text>
+              <View style={{flexDirection: 'row', gap: 6, marginBottom: 12}}>
+                {['Academic Query', 'Technical Support', 'Payment Inquiry', 'General'].map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    style={[styles.courseChip, ticketCategory === cat && styles.courseChipActive]}
+                    onPress={() => setTicketCategory(cat)}
+                  >
+                    <Text style={[styles.courseChipText, ticketCategory === cat && styles.courseChipTextActive]}>{cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.label}>Contact Phone Number:</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="+91 98765 43210"
+                keyboardType="phone-pad"
+                value={ticketPhone}
+                onChangeText={setTicketPhone}
+              />
+
+              <Text style={styles.label}>Detailed Description *</Text>
+              <TextInput
+                style={[styles.input, { height: 90, textAlignVertical: 'top' }]}
+                placeholder="Describe your issue or request in detail..."
+                multiline
+                value={ticketDetails}
+                onChangeText={setTicketDetails}
+              />
+
+              <TouchableOpacity style={styles.button} onPress={() => handleSubmitSupportTicket('Student')}>
+                <Text style={styles.buttonText}>Submit Support Ticket to Admin</Text>
+              </TouchableOpacity>
+
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Your Submitted Tickets ({supportTickets.filter(t => t.userEmail === email || t.userRole === 'Student').length})</Text>
+              {supportTickets.filter(t => t.userEmail === email || t.userRole === 'Student').map((t) => (
+                <View key={t.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'}}>
+                    <Text style={styles.itemTitle}>{t.subject}</Text>
+                    <View style={[styles.statusBadge, t.status === 'Open' ? styles.statusOpen : t.status === 'In Progress' ? styles.statusProgress : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{t.status}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.itemSub}>Category: {t.category} · Date: {t.date}</Text>
+                  <Text style={styles.itemDesc}>"{t.details}"</Text>
+                  {t.adminReply ? (
+                    <View style={styles.replyBox}>
+                      <Text style={styles.replyTitle}>💬 Admin Response:</Text>
+                      <Text style={styles.replyText}>{t.adminReply}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ))}
             </View>
           )}
         </View>
@@ -1364,7 +1623,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     borderWidth: 1,
     borderColor: Colors.border,
-    marginRight: 8,
+    marginRight: 6,
   },
   courseChipActive: {
     backgroundColor: Colors.primary,
@@ -1415,6 +1674,53 @@ const styles = StyleSheet.create({
   payFeeBtnText: {
     color: Colors.white,
     fontSize: 14,
+    fontWeight: 'bold',
+  },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  statusOpen: {
+    backgroundColor: '#c62828',
+  },
+  statusProgress: {
+    backgroundColor: '#e65100',
+  },
+  statusResolved: {
+    backgroundColor: '#2e7d32',
+  },
+  statusBadgeText: {
+    color: Colors.white,
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  replyBox: {
+    backgroundColor: Colors.card,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginTop: 6,
+  },
+  replyTitle: {
+    fontSize: 11,
+    fontWeight: 'bold',
+    color: Colors.primary,
+    marginBottom: 2,
+  },
+  replyText: {
+    fontSize: 12,
+    color: Colors.text,
+  },
+  smallBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  smallBtnText: {
+    color: Colors.white,
+    fontSize: 11,
     fontWeight: 'bold',
   },
 });
