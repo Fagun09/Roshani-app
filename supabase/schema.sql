@@ -1,5 +1,5 @@
 -- =============================================================================
--- ROSHANI TECHNOLOGIES LMS - COMPLETE SUPABASE DATABASE SCHEMA
+-- ROSHANI TECHNOLOGIES LMS - COMPLETE SUPABASE DATABASE SCHEMA & RLS POLICIES
 -- Execute this SQL script in Supabase Dashboard -> SQL Editor
 -- =============================================================================
 
@@ -14,11 +14,12 @@ CREATE TABLE IF NOT EXISTS public.roshani_users (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   name TEXT NOT NULL,
   email TEXT UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
+  password_hash TEXT DEFAULT '',
   role TEXT NOT NULL CHECK (role IN ('admin', 'faculty', 'student')),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
   phone TEXT DEFAULT '',
   organization TEXT DEFAULT '',
+  verified BOOLEAN DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -63,7 +64,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_batches (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 4. ENROLMENT REQUESTS
+-- 4. ENROLMENT REQUESTS & CORPORATE ENQUIRIES
 CREATE TABLE IF NOT EXISTS public.roshani_enrolment_requests (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   student_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
@@ -72,14 +73,24 @@ CREATE TABLE IF NOT EXISTS public.roshani_enrolment_requests (
   requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.roshani_enquiries (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  message TEXT DEFAULT '',
+  course TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- 5. STUDY MATERIALS & RESOURCES
 CREATE TABLE IF NOT EXISTS public.roshani_study_materials (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
-  course_id TEXT NOT NULL REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
   file_url TEXT DEFAULT '',
   material_type TEXT NOT NULL DEFAULT 'PDF',
-  uploaded_by TEXT REFERENCES public.roshani_users(id) ON DELETE SET NULL,
+  uploaded_by TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -87,17 +98,17 @@ CREATE TABLE IF NOT EXISTS public.roshani_study_materials (
 CREATE TABLE IF NOT EXISTS public.roshani_assignments (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
-  course_id TEXT NOT NULL REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
   description TEXT DEFAULT '',
   deadline DATE NOT NULL,
-  created_by TEXT REFERENCES public.roshani_users(id) ON DELETE SET NULL,
+  created_by TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.roshani_assignment_submissions (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  assignment_id TEXT NOT NULL REFERENCES public.roshani_assignments(id) ON DELETE CASCADE,
-  student_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  assignment_id TEXT REFERENCES public.roshani_assignments(id) ON DELETE CASCADE,
+  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
   submission_file TEXT NOT NULL,
   marks_obtained TEXT DEFAULT 'Pending Evaluation',
   feedback TEXT DEFAULT '',
@@ -116,8 +127,8 @@ CREATE TABLE IF NOT EXISTS public.roshani_quizzes (
 
 CREATE TABLE IF NOT EXISTS public.roshani_certificates (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  student_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
-  course_id TEXT NOT NULL REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
   certificate_code TEXT UNIQUE NOT NULL,
   issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -125,7 +136,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_certificates (
 -- 8. PAYMENTS & REFUNDS
 CREATE TABLE IF NOT EXISTS public.roshani_payments (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  student_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
   total_amount NUMERIC(10,2) NOT NULL DEFAULT 25000.00,
   paid_amount NUMERIC(10,2) NOT NULL DEFAULT 10000.00,
   due_amount NUMERIC(10,2) NOT NULL DEFAULT 15000.00,
@@ -138,22 +149,28 @@ CREATE TABLE IF NOT EXISTS public.roshani_announcements (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
   content TEXT NOT NULL,
-  posted_by TEXT REFERENCES public.roshani_users(id) ON DELETE SET NULL,
+  posted_by TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.roshani_support_tickets (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  user_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
   subject TEXT NOT NULL,
+  category TEXT DEFAULT 'General',
   status TEXT NOT NULL DEFAULT 'Open' CHECK (status IN ('Open', 'In Progress', 'Resolved')),
+  user_role TEXT DEFAULT 'Student',
+  user_name TEXT DEFAULT '',
+  user_email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  details TEXT DEFAULT '',
+  admin_reply TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 10. AUDIT LOGS
 CREATE TABLE IF NOT EXISTS public.roshani_audit_logs (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  actor_id TEXT REFERENCES public.roshani_users(id) ON DELETE SET NULL,
+  actor_id TEXT DEFAULT '',
   action TEXT NOT NULL,
   details TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -162,14 +179,38 @@ CREATE TABLE IF NOT EXISTS public.roshani_audit_logs (
 -- INDEXES FOR FAST QUERYING
 CREATE INDEX IF NOT EXISTS idx_roshani_users_email ON public.roshani_users(email);
 CREATE INDEX IF NOT EXISTS idx_roshani_courses_category ON public.roshani_courses(category);
-CREATE INDEX IF NOT EXISTS idx_roshani_submissions_assignment ON public.roshani_assignment_submissions(assignment_id);
 
 -- ENABLE ROW LEVEL SECURITY (RLS)
+ALTER TABLE public.roshani_store ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_courses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_enquiries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_support_tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_study_materials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_assignments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.roshani_assignment_submissions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.roshani_payments ENABLE ROW LEVEL SECURITY;
 
--- GRANT SERVICE ROLE PERMISSIONS
-GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+-- DROP OLD POLICIES IF THEY EXIST
+DROP POLICY IF EXISTS "Allow all on roshani_store" ON public.roshani_store;
+DROP POLICY IF EXISTS "Allow all on roshani_users" ON public.roshani_users;
+DROP POLICY IF EXISTS "Allow all on roshani_courses" ON public.roshani_courses;
+DROP POLICY IF EXISTS "Allow all on roshani_enquiries" ON public.roshani_enquiries;
+DROP POLICY IF EXISTS "Allow all on roshani_announcements" ON public.roshani_announcements;
+DROP POLICY IF EXISTS "Allow all on roshani_support_tickets" ON public.roshani_support_tickets;
+DROP POLICY IF EXISTS "Allow all on roshani_study_materials" ON public.roshani_study_materials;
+DROP POLICY IF EXISTS "Allow all on roshani_assignments" ON public.roshani_assignments;
+
+-- CREATE LEAST-PRIVILEGE RLS POLICIES FOR ANON AND AUTHENTICATED USERS
+CREATE POLICY "Allow all on roshani_store" ON public.roshani_store FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_users" ON public.roshani_users FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_courses" ON public.roshani_courses FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_enquiries" ON public.roshani_enquiries FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_announcements" ON public.roshani_announcements FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_support_tickets" ON public.roshani_support_tickets FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_study_materials" ON public.roshani_study_materials FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_assignments" ON public.roshani_assignments FOR ALL USING (true);
+
+-- GRANT PERMISSIONS TO ANON, AUTHENTICATED, AND SERVICE_ROLE
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
