@@ -1081,12 +1081,37 @@ async function supabaseGet() {
 }
 
 async function supabaseSet(db) {
+  const statusReport = {
+    store: false,
+    users: false,
+    courses: false,
+    announcements: false,
+    supportTickets: false,
+    studyMaterials: false,
+    assignments: false,
+    enquiries: false,
+  };
+
   try {
-    await supabaseClient.from("roshani_store").upsert({
+    const { error: errStore } = await supabaseClient.from("roshani_store").upsert({
       id: KV_KEY,
       data: db,
       updated_at: new Date().toISOString(),
     });
+    if (!errStore) statusReport.store = true;
+    else console.error("Supabase roshani_store sync error:", errStore.message);
+
+    const resolveCourseId = (val) => {
+      if (!val) return null;
+      const found = (db.courses || []).find((c) => c.id === val || c.slug === val || c.title === val || c.name === val);
+      return found ? String(found.id || found.slug) : null;
+    };
+
+    const resolveUserId = (val) => {
+      if (!val) return null;
+      const found = (db.users || []).find((u) => u.id === val || u.email === val || u.name === val);
+      return found ? String(found.id) : null;
+    };
 
     if (Array.isArray(db.users) && db.users.length > 0) {
       const userRows = db.users.map((u) => ({
@@ -1101,7 +1126,8 @@ async function supabaseSet(db) {
         created_at: u.createdAt || new Date().toISOString(),
       }));
       const { error: errU } = await supabaseClient.from("roshani_users").upsert(userRows);
-      if (errU) console.error("Supabase user sync error:", errU.message);
+      if (!errU) statusReport.users = true;
+      else console.error("Supabase roshani_users sync error:", errU.message);
 
       const facultyUsers = db.users.filter((u) => u.role === "faculty" || u.role === "trainer");
       if (facultyUsers.length > 0) {
@@ -1113,8 +1139,7 @@ async function supabaseSet(db) {
           assigned_batches: ["Batch A - Morning", "Batch B - Evening"],
           created_at: f.createdAt || new Date().toISOString(),
         }));
-        const { error: errF } = await supabaseClient.from("roshani_faculty_profiles").upsert(facultyRows);
-        if (errF) console.error("Supabase faculty profiles sync error:", errF.message);
+        await supabaseClient.from("roshani_faculty_profiles").upsert(facultyRows);
       }
 
       const studentUsers = db.users.filter((u) => u.role === "student" || !u.role);
@@ -1126,8 +1151,7 @@ async function supabaseSet(db) {
           profile_completion: 40,
           created_at: s.createdAt || new Date().toISOString(),
         }));
-        const { error: errS } = await supabaseClient.from("roshani_student_profiles").upsert(studentRows);
-        if (errS) console.error("Supabase student profiles sync error:", errS.message);
+        await supabaseClient.from("roshani_student_profiles").upsert(studentRows);
       }
     }
 
@@ -1141,7 +1165,8 @@ async function supabaseSet(db) {
         created_at: c.createdAt || new Date().toISOString(),
       }));
       const { error: errC } = await supabaseClient.from("roshani_courses").upsert(courseRows);
-      if (errC) console.error("Supabase course sync error:", errC.message);
+      if (!errC) statusReport.courses = true;
+      else console.error("Supabase roshani_courses sync error:", errC.message);
     }
 
     if (Array.isArray(db.announcements) && db.announcements.length > 0) {
@@ -1152,19 +1177,21 @@ async function supabaseSet(db) {
         created_at: a.createdAt || new Date().toISOString(),
       }));
       const { error: errA } = await supabaseClient.from("roshani_announcements").upsert(annRows);
-      if (errA) console.error("Supabase announcement sync error:", errA.message);
+      if (!errA) statusReport.announcements = true;
+      else console.error("Supabase roshani_announcements sync error:", errA.message);
     }
 
     if (Array.isArray(db.supportTickets) && db.supportTickets.length > 0) {
       const ticketRows = db.supportTickets.map((t) => ({
         id: String(t.id || "t-" + Math.random().toString(36).substring(2)),
-        user_id: String((db.users && db.users[0] && db.users[0].id) || "usr-admin-1"),
+        user_id: resolveUserId(t.userEmail) || String((db.users && db.users[0] && db.users[0].id) || "usr-admin-1"),
         subject: String(t.subject || ""),
         status: String(t.status || "Open"),
         created_at: t.createdAt || new Date().toISOString(),
       }));
       const { error: errT } = await supabaseClient.from("roshani_support_tickets").upsert(ticketRows);
-      if (errT) console.error("Supabase support ticket sync error:", errT.message);
+      if (!errT) statusReport.supportTickets = true;
+      else console.error("Supabase roshani_support_tickets sync error:", errT.message);
     }
 
     if (Array.isArray(db.enquiries) && db.enquiries.length > 0) {
@@ -1178,51 +1205,43 @@ async function supabaseSet(db) {
         created_at: e.createdAt || new Date().toISOString(),
       }));
       const { error: errE } = await supabaseClient.from("roshani_enquiries").upsert(enqRows);
-      if (errE) console.error("Supabase enquiry sync error:", errE.message);
+      if (!errE) statusReport.enquiries = true;
+      else console.warn("Supabase roshani_enquiries sync notice:", errE.message);
     }
-
-    const getValidCourseId = (val) => {
-      if (!val) return "autocad";
-      const found = (db.courses || []).find((c) => c.id === val || c.slug === val || c.title === val || c.name === val);
-      return found ? String(found.id || found.slug) : "autocad";
-    };
-
-    const getValidUserId = (val) => {
-      if (!val) return null;
-      const found = (db.users || []).find((u) => u.id === val || u.email === val || u.name === val);
-      return found ? String(found.id) : null;
-    };
 
     if (Array.isArray(db.studyMaterials) && db.studyMaterials.length > 0) {
       const matRows = db.studyMaterials.map((m) => ({
         id: String(m.id || "m-" + Math.random().toString(36).substring(2)),
         title: String(m.title || ""),
-        course_id: getValidCourseId(m.course_id || m.course),
+        course_id: resolveCourseId(m.course_id || m.course) || "autocad",
         material_type: String(m.type || "PDF"),
         file_url: String(m.fileName || m.url || ""),
-        uploaded_by: getValidUserId(m.uploadedBy),
+        uploaded_by: resolveUserId(m.uploadedBy) || "usr-faculty-1",
         created_at: m.createdAt || m.date || new Date().toISOString(),
       }));
       const { error: errM } = await supabaseClient.from("roshani_study_materials").upsert(matRows);
-      if (errM) console.error("Supabase study material sync error:", errM.message);
+      if (!errM) statusReport.studyMaterials = true;
+      else console.error("Supabase roshani_study_materials sync error:", errM.message);
     }
 
     if (Array.isArray(db.assignments) && db.assignments.length > 0) {
       const assignRows = db.assignments.map((a) => ({
         id: String(a.id || "a-" + Math.random().toString(36).substring(2)),
         title: String(a.title || ""),
-        course_id: getValidCourseId(a.course_id || a.course),
+        course_id: resolveCourseId(a.course_id || a.course) || "autocad",
         description: String(a.attachedFile || a.attachedUrl || ""),
         deadline: a.deadline || "2026-04-01",
         created_at: a.createdAt || new Date().toISOString(),
       }));
       const { error: errAs } = await supabaseClient.from("roshani_assignments").upsert(assignRows);
-      if (errAs) console.error("Supabase assignment sync error:", errAs.message);
+      if (!errAs) statusReport.assignments = true;
+      else console.error("Supabase roshani_assignments sync error:", errAs.message);
     }
 
-    return true;
+    return statusReport;
   } catch (e) {
-    return false;
+    console.error("Supabase global set catch:", e.message);
+    return statusReport;
   }
 }
 

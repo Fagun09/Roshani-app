@@ -7,6 +7,8 @@ mobile/.expo/
 data/
 .env
 .env.local
+mobile/.env
+mobile/.env.local
 dashboard-src/node_modules/
 dashboard-src/.next/
 dashboard-src/out/
