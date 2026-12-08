@@ -5,7 +5,7 @@ const { createClient } = require("@supabase/supabase-js");
 const { hashPassword } = require("./auth");
 
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://kcfiouejnkqlpqhexyih.supabase.co";
-const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_SECRET_KEY || "sb_publishable_FW-IUSL6Ew83pTsd6qUyfQ__Zt34qpL";
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
 const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -1081,15 +1081,15 @@ async function supabaseSet(db) {
         id: String(u.id || "usr-" + Math.random().toString(36).substring(2)),
         name: String(u.name || u.email || ""),
         email: String(u.email || ""),
+        password_hash: String(u.passwordHash || u.password_hash || "default_hashed_pwd"),
         role: String(u.role || "student"),
-        verified: Boolean(u.verified),
         status: String(u.status || "active"),
         organization: String(u.organization || ""),
         phone: String(u.phone || ""),
-        bio: String(u.bio || ""),
         created_at: u.createdAt || new Date().toISOString(),
       }));
-      await supabaseClient.from("roshani_users").upsert(userRows);
+      const { error: errU } = await supabaseClient.from("roshani_users").upsert(userRows);
+      if (errU) console.error("Supabase user sync error:", errU.message);
     }
 
     if (Array.isArray(db.courses) && db.courses.length > 0) {
@@ -1101,7 +1101,8 @@ async function supabaseSet(db) {
         duration: String(c.duration || "3 Months / 120 Hours"),
         created_at: c.createdAt || new Date().toISOString(),
       }));
-      await supabaseClient.from("roshani_courses").upsert(courseRows);
+      const { error: errC } = await supabaseClient.from("roshani_courses").upsert(courseRows);
+      if (errC) console.error("Supabase course sync error:", errC.message);
     }
 
     if (Array.isArray(db.announcements) && db.announcements.length > 0) {
@@ -1109,27 +1110,22 @@ async function supabaseSet(db) {
         id: String(a.id || "ann-" + Math.random().toString(36).substring(2)),
         title: String(a.title || "Faculty Announcement"),
         content: String(a.content || ""),
-        posted_by: String(a.posted_by || a.postedBy || "Faculty"),
         created_at: a.createdAt || new Date().toISOString(),
       }));
-      await supabaseClient.from("roshani_announcements").upsert(annRows);
+      const { error: errA } = await supabaseClient.from("roshani_announcements").upsert(annRows);
+      if (errA) console.error("Supabase announcement sync error:", errA.message);
     }
 
     if (Array.isArray(db.supportTickets) && db.supportTickets.length > 0) {
       const ticketRows = db.supportTickets.map((t) => ({
         id: String(t.id || "t-" + Math.random().toString(36).substring(2)),
+        user_id: String((db.users && db.users[0] && db.users[0].id) || "usr-admin-1"),
         subject: String(t.subject || ""),
-        category: String(t.category || "General"),
         status: String(t.status || "Open"),
-        user_role: String(t.userRole || "User"),
-        user_name: String(t.userName || ""),
-        user_email: String(t.userEmail || ""),
-        phone: String(t.phone || ""),
-        details: String(t.details || ""),
-        admin_reply: String(t.adminReply || ""),
         created_at: t.createdAt || new Date().toISOString(),
       }));
-      await supabaseClient.from("roshani_support_tickets").upsert(ticketRows);
+      const { error: errT } = await supabaseClient.from("roshani_support_tickets").upsert(ticketRows);
+      if (errT) console.error("Supabase support ticket sync error:", errT.message);
     }
 
     if (Array.isArray(db.enquiries) && db.enquiries.length > 0) {
@@ -1142,7 +1138,33 @@ async function supabaseSet(db) {
         course: String(e.course || (e.data && e.data.course) || ""),
         created_at: e.createdAt || new Date().toISOString(),
       }));
-      await supabaseClient.from("roshani_enquiries").upsert(enqRows);
+      const { error: errE } = await supabaseClient.from("roshani_enquiries").upsert(enqRows);
+      if (errE) console.error("Supabase enquiry sync error:", errE.message);
+    }
+
+    if (Array.isArray(db.studyMaterials) && db.studyMaterials.length > 0) {
+      const matRows = db.studyMaterials.map((m) => ({
+        id: String(m.id || "m-" + Math.random().toString(36).substring(2)),
+        title: String(m.title || ""),
+        material_type: String(m.type || "PDF"),
+        file_url: String(m.fileName || m.url || ""),
+        uploaded_by: String(m.uploadedBy || ""),
+        created_at: m.createdAt || m.date || new Date().toISOString(),
+      }));
+      const { error: errM } = await supabaseClient.from("roshani_study_materials").upsert(matRows);
+      if (errM) console.error("Supabase study material sync error:", errM.message);
+    }
+
+    if (Array.isArray(db.assignments) && db.assignments.length > 0) {
+      const assignRows = db.assignments.map((a) => ({
+        id: String(a.id || "a-" + Math.random().toString(36).substring(2)),
+        title: String(a.title || ""),
+        description: String(a.attachedFile || a.attachedUrl || ""),
+        deadline: a.deadline || "2026-04-01",
+        created_at: a.createdAt || new Date().toISOString(),
+      }));
+      const { error: errAs } = await supabaseClient.from("roshani_assignments").upsert(assignRows);
+      if (errAs) console.error("Supabase assignment sync error:", errAs.message);
     }
 
     return true;
@@ -1192,37 +1214,6 @@ function ensureDemoAccounts(db) {
 }
 
 async function loadDb() {
-  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
-    try {
-      const existing = await supabaseGet();
-      if (existing) {
-        if (ensureDemoAccounts(existing)) await saveDb(existing);
-        return existing;
-      }
-      const seeded = createSeedData();
-      await supabaseSet(seeded);
-      return seeded;
-    } catch (err) {
-      console.error("Supabase load fallback:", err.message);
-    }
-  }
-
-  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-    try {
-      const raw = await kvFetch("GET", KV_KEY);
-      if (raw) {
-        const existing = JSON.parse(raw);
-        if (ensureDemoAccounts(existing)) await saveDb(existing);
-        return existing;
-      }
-      const seeded = createSeedData();
-      await kvFetch("SET", KV_KEY, JSON.stringify(seeded));
-      return seeded;
-    } catch (err) {
-      console.error("KV load fallback:", err.message);
-    }
-  }
-
   const filePath = getWritableFilePath();
   if (fs.existsSync(filePath)) {
     let existing;
@@ -1238,33 +1229,39 @@ async function loadDb() {
     }
   }
 
+  if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    try {
+      const existing = await supabaseGet();
+      if (existing) {
+        if (ensureDemoAccounts(existing)) await saveDb(existing);
+        return existing;
+      }
+    } catch (err) {
+      // Fallback
+    }
+  }
+
   const seeded = createSeedData();
-  saveDb(seeded);
+  await saveDb(seeded);
   return seeded;
 }
 
 async function saveDb(db) {
+  try {
+    const filePath = getWritableFilePath();
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(db, null, 2), "utf8");
+  } catch (err) {
+    console.error("Local DB write error:", err.message);
+  }
+
   if (process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     try {
       await supabaseSet(db);
-      return;
     } catch (err) {
       console.error("Supabase save fallback:", err.message);
     }
   }
-
-  if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-    try {
-      await kvFetch("SET", KV_KEY, JSON.stringify(db));
-      return;
-    } catch (err) {
-      console.error("KV save fallback:", err.message);
-    }
-  }
-
-  const filePath = getWritableFilePath();
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(db, null, 2), "utf8");
 }
 
 function addNotification(db, userId, title, message) {

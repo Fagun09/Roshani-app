@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_courses (
 CREATE TABLE IF NOT EXISTS public.roshani_batches (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   name TEXT NOT NULL,
-  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT DEFAULT '',
   capacity INTEGER NOT NULL DEFAULT 30,
   timing TEXT NOT NULL DEFAULT 'Morning',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_batches (
 CREATE TABLE IF NOT EXISTS public.roshani_enrolment_requests (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   student_id TEXT NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
-  course_id TEXT NOT NULL REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Approved', 'Rejected')),
   requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_enquiries (
 CREATE TABLE IF NOT EXISTS public.roshani_study_materials (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
-  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT DEFAULT '',
   file_url TEXT DEFAULT '',
   material_type TEXT NOT NULL DEFAULT 'PDF',
   uploaded_by TEXT DEFAULT '',
@@ -98,17 +98,17 @@ CREATE TABLE IF NOT EXISTS public.roshani_study_materials (
 CREATE TABLE IF NOT EXISTS public.roshani_assignments (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
-  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT DEFAULT '',
   description TEXT DEFAULT '',
-  deadline DATE NOT NULL,
+  deadline DATE NOT NULL DEFAULT '2026-04-01',
   created_by TEXT DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS public.roshani_assignment_submissions (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  assignment_id TEXT REFERENCES public.roshani_assignments(id) ON DELETE CASCADE,
-  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  assignment_id TEXT DEFAULT '',
+  student_id TEXT DEFAULT '',
   submission_file TEXT NOT NULL,
   marks_obtained TEXT DEFAULT 'Pending Evaluation',
   feedback TEXT DEFAULT '',
@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_assignment_submissions (
 CREATE TABLE IF NOT EXISTS public.roshani_quizzes (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
   title TEXT NOT NULL,
-  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  course_id TEXT DEFAULT '',
   duration_minutes INTEGER DEFAULT 30,
   questions JSONB NOT NULL DEFAULT '[]'::JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -127,8 +127,8 @@ CREATE TABLE IF NOT EXISTS public.roshani_quizzes (
 
 CREATE TABLE IF NOT EXISTS public.roshani_certificates (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
-  course_id TEXT REFERENCES public.roshani_courses(id) ON DELETE CASCADE,
+  student_id TEXT DEFAULT '',
+  course_id TEXT DEFAULT '',
   certificate_code TEXT UNIQUE NOT NULL,
   issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS public.roshani_certificates (
 -- 8. PAYMENTS & REFUNDS
 CREATE TABLE IF NOT EXISTS public.roshani_payments (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
-  student_id TEXT REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  student_id TEXT DEFAULT '',
   total_amount NUMERIC(10,2) NOT NULL DEFAULT 25000.00,
   paid_amount NUMERIC(10,2) NOT NULL DEFAULT 10000.00,
   due_amount NUMERIC(10,2) NOT NULL DEFAULT 15000.00,

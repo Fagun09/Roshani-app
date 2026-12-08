@@ -190,7 +190,7 @@ module.exports = async function handler(req, res) {
       if (password !== confirmPassword) return sendJson(res, 400, { error: "Passwords do not match." });
       if (!agreed) return sendJson(res, 400, { error: "Please agree to the terms and privacy policy." });
 
-      if (db.users.some((u) => u.email === email)) {
+      if (db.users.some((u) => String(u.email || "").trim().toLowerCase() === email)) {
         return sendJson(res, 409, { error: "An account with this email already exists. Please log in." });
       }
 
