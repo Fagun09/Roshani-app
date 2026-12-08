@@ -1078,18 +1078,71 @@ async function supabaseSet(db) {
 
     if (Array.isArray(db.users) && db.users.length > 0) {
       const userRows = db.users.map((u) => ({
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        role: u.role,
+        id: String(u.id || "usr-" + Math.random().toString(36).substring(2)),
+        name: String(u.name || u.email || ""),
+        email: String(u.email || ""),
+        role: String(u.role || "student"),
         verified: Boolean(u.verified),
-        status: u.status || "active",
-        organization: u.organization || "",
-        phone: u.phone || "",
-        bio: u.bio || "",
+        status: String(u.status || "active"),
+        organization: String(u.organization || ""),
+        phone: String(u.phone || ""),
+        bio: String(u.bio || ""),
         created_at: u.createdAt || new Date().toISOString(),
       }));
       await supabaseClient.from("roshani_users").upsert(userRows);
+    }
+
+    if (Array.isArray(db.courses) && db.courses.length > 0) {
+      const courseRows = db.courses.map((c) => ({
+        id: String(c.id || c.slug || "c-" + Math.random().toString(36).substring(2)),
+        title: String(c.title || c.name || ""),
+        category: String(c.category || "Professional Courses"),
+        description: String(c.description || ""),
+        duration: String(c.duration || "3 Months / 120 Hours"),
+        created_at: c.createdAt || new Date().toISOString(),
+      }));
+      await supabaseClient.from("roshani_courses").upsert(courseRows);
+    }
+
+    if (Array.isArray(db.announcements) && db.announcements.length > 0) {
+      const annRows = db.announcements.map((a) => ({
+        id: String(a.id || "ann-" + Math.random().toString(36).substring(2)),
+        title: String(a.title || "Faculty Announcement"),
+        content: String(a.content || ""),
+        posted_by: String(a.posted_by || a.postedBy || "Faculty"),
+        created_at: a.createdAt || new Date().toISOString(),
+      }));
+      await supabaseClient.from("roshani_announcements").upsert(annRows);
+    }
+
+    if (Array.isArray(db.supportTickets) && db.supportTickets.length > 0) {
+      const ticketRows = db.supportTickets.map((t) => ({
+        id: String(t.id || "t-" + Math.random().toString(36).substring(2)),
+        subject: String(t.subject || ""),
+        category: String(t.category || "General"),
+        status: String(t.status || "Open"),
+        user_role: String(t.userRole || "User"),
+        user_name: String(t.userName || ""),
+        user_email: String(t.userEmail || ""),
+        phone: String(t.phone || ""),
+        details: String(t.details || ""),
+        admin_reply: String(t.adminReply || ""),
+        created_at: t.createdAt || new Date().toISOString(),
+      }));
+      await supabaseClient.from("roshani_support_tickets").upsert(ticketRows);
+    }
+
+    if (Array.isArray(db.enquiries) && db.enquiries.length > 0) {
+      const enqRows = db.enquiries.map((e) => ({
+        id: String(e.id || "enq-" + Math.random().toString(36).substring(2)),
+        name: String(e.name || (e.data && e.data.name) || ""),
+        email: String(e.email || (e.data && e.data.email) || ""),
+        phone: String(e.phone || (e.data && e.data.phone) || ""),
+        message: String(e.message || (e.data && e.data.message) || ""),
+        course: String(e.course || (e.data && e.data.course) || ""),
+        created_at: e.createdAt || new Date().toISOString(),
+      }));
+      await supabaseClient.from("roshani_enquiries").upsert(enqRows);
     }
 
     return true;

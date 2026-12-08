@@ -1440,8 +1440,8 @@ export default function PortalScreen() {
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Manage &amp; Delete Existing Courses ({coursesCatalog.length})</Text>
               <Text style={styles.subtitle}>Deleting a course here instantly removes it from the public website and student course catalog.</Text>
 
-              {coursesCatalog.map((c) => (
-                <View key={c.id} style={styles.itemRow}>
+              {coursesCatalog.map((c, idx) => (
+                <View key={c.id ? `course-${c.id}` : `course-${idx}`} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>{c.title}</Text>
                   <Text style={styles.itemSub}>{c.category} · {c.duration}</Text>
                   <Text style={styles.itemDesc} numberOfLines={2}>{c.description}</Text>
