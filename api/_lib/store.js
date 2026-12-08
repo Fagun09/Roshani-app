@@ -903,7 +903,7 @@ function createSeedData() {
         role: "faculty",
         verified: true,
         ...(() => {
-          const p = hashPassword("Faculty@2026");
+          const p = hashPassword("Roshani@Faculty2026");
           return { salt: p.salt, passwordHash: p.hash };
         })(),
         bio: "CAD, BIM and mechanical design instructor.",
@@ -918,7 +918,7 @@ function createSeedData() {
         role: "student",
         verified: true,
         ...(() => {
-          const p = hashPassword("Student@2026");
+          const p = hashPassword("Roshani@Student2026");
           return { salt: p.salt, passwordHash: p.hash };
         })(),
         bio: "Engineering trainee enrolled in CAD & BIM programs.",

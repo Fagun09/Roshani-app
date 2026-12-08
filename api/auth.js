@@ -205,24 +205,17 @@ module.exports = async function handler(req, res) {
         name,
         email,
         role,
-        verified: false,
-        verifyToken,
+        verified: true,
         salt,
         passwordHash: hash,
-        bio: "",
-        phone: "",
-        organization: "",
+        bio: String(body.bio || ""),
+        phone: String(body.phone || ""),
+        organization: String(body.organization || ""),
         status: "active",
         createdAt: now,
       };
 
       db.users.push(newUser);
-      addNotification(
-        db,
-        newUser.id,
-        "Verify your email",
-        `Your verification code is ${verifyToken}. Verify your account to unlock article submissions.`
-      );
       addActivity(db, newUser, "Account created", `Registered as ${role}`);
       await saveDb(db);
 
@@ -231,8 +224,8 @@ module.exports = async function handler(req, res) {
 
       return sendJson(res, 201, {
         user: sanitizeUser(newUser),
-        verificationCode: verifyToken,
-        message: "Account created. Please verify your email using the code provided.",
+        token,
+        message: "Account created successfully.",
       });
     }
 
