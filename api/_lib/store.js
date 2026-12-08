@@ -4,6 +4,18 @@ const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
 const { hashPassword } = require("./auth");
 
+const envPath = path.join(__dirname, "..", "..", ".env");
+if (fs.existsSync(envPath)) {
+  fs.readFileSync(envPath, "utf8")
+    .split(/\r?\n/)
+    .forEach((line) => {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+      }
+    });
+}
+
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://kcfiouejnkqlpqhexyih.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
 
@@ -1169,13 +1181,26 @@ async function supabaseSet(db) {
       if (errE) console.error("Supabase enquiry sync error:", errE.message);
     }
 
+    const getValidCourseId = (val) => {
+      if (!val) return "autocad";
+      const found = (db.courses || []).find((c) => c.id === val || c.slug === val || c.title === val || c.name === val);
+      return found ? String(found.id || found.slug) : "autocad";
+    };
+
+    const getValidUserId = (val) => {
+      if (!val) return null;
+      const found = (db.users || []).find((u) => u.id === val || u.email === val || u.name === val);
+      return found ? String(found.id) : null;
+    };
+
     if (Array.isArray(db.studyMaterials) && db.studyMaterials.length > 0) {
       const matRows = db.studyMaterials.map((m) => ({
         id: String(m.id || "m-" + Math.random().toString(36).substring(2)),
         title: String(m.title || ""),
+        course_id: getValidCourseId(m.course_id || m.course),
         material_type: String(m.type || "PDF"),
         file_url: String(m.fileName || m.url || ""),
-        uploaded_by: String(m.uploadedBy || ""),
+        uploaded_by: getValidUserId(m.uploadedBy),
         created_at: m.createdAt || m.date || new Date().toISOString(),
       }));
       const { error: errM } = await supabaseClient.from("roshani_study_materials").upsert(matRows);
@@ -1186,6 +1211,7 @@ async function supabaseSet(db) {
       const assignRows = db.assignments.map((a) => ({
         id: String(a.id || "a-" + Math.random().toString(36).substring(2)),
         title: String(a.title || ""),
+        course_id: getValidCourseId(a.course_id || a.course),
         description: String(a.attachedFile || a.attachedUrl || ""),
         deadline: a.deadline || "2026-04-01",
         created_at: a.createdAt || new Date().toISOString(),
