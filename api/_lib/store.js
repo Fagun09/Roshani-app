@@ -1238,6 +1238,28 @@ async function supabaseSet(db) {
       else console.error("Supabase roshani_assignments sync error:", errAs.message);
     }
 
+    if (Array.isArray(db.liveLectures) && db.liveLectures.length > 0) {
+      const lecRows = db.liveLectures.map((l) => ({
+        id: String(l.id || "lec-" + Math.random().toString(36).substring(2)),
+        title: String(l.title || ""),
+        description: String(l.description || ""),
+        course_id: String(l.course_id || l.course || ""),
+        batch_id: String(l.batch_id || l.batch || ""),
+        faculty_id: String(l.faculty_id || ""),
+        faculty_name: String(l.faculty_name || ""),
+        meeting_provider: String(l.meeting_provider || "google_meet"),
+        google_meet_space_name: String(l.google_meet_space_name || ""),
+        meeting_url: String(l.meeting_url || ""),
+        scheduled_start: l.scheduled_start || l.created_at || new Date().toISOString(),
+        duration_minutes: l.duration_minutes || 60,
+        status: String(l.status || "SCHEDULED"),
+        created_at: l.created_at || new Date().toISOString(),
+      }));
+      const { error: errL } = await supabaseClient.from("roshani_live_lectures").upsert(lecRows);
+      if (!errL) statusReport.liveLectures = true;
+      else console.error("Supabase roshani_live_lectures sync error:", errL.message);
+    }
+
     return statusReport;
   } catch (e) {
     console.error("Supabase global set catch:", e.message);

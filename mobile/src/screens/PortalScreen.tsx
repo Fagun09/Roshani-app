@@ -77,6 +77,45 @@ export default function PortalScreen() {
     { id: 'b2', name: 'Batch B - Evening (BIM)', course: 'Revit Architecture', strength: 20 },
   ]);
 
+  // Live Lectures & Google Meet Integration State
+  const [liveLecturesList, setLiveLecturesList] = useState<any[]>([
+    {
+      id: 'lec-1',
+      title: 'Parametric BIM Family Creation Masterclass',
+      description: 'Live hands-on workshop on parametric Revit window and door family parameters.',
+      course_id: 'Revit Architecture',
+      batch_id: 'Batch B - Evening (BIM)',
+      faculty_name: 'Er. Jagruti Shah',
+      meeting_url: 'https://meet.google.com/abc-defg-hij',
+      scheduled_start: 'Today 04:00 PM',
+      duration_minutes: 60,
+      status: 'SCHEDULED',
+    },
+    {
+      id: 'lec-2',
+      title: 'AutoCAD 2D Isometric Drafting Techniques',
+      description: 'Live interactive session on isometric projection grids and dimensioning.',
+      course_id: 'Autodesk AutoCAD',
+      batch_id: 'Batch A - Morning (CAD)',
+      faculty_name: 'Prof. Dipak Shah',
+      meeting_url: 'https://meet.google.com/xyz-uvwx-rst',
+      scheduled_start: 'Tomorrow 10:00 AM',
+      duration_minutes: 90,
+      status: 'SCHEDULED',
+    },
+  ]);
+  const [isGoogleConnected, setIsGoogleConnected] = useState(false);
+  const [isOauthConfigured, setIsOauthConfigured] = useState(false);
+
+  // Schedule Lecture Form inputs
+  const [lectureTitle, setLectureTitle] = useState('');
+  const [lectureDesc, setLectureDesc] = useState('');
+  const [selectedCourseForLecture, setSelectedCourseForLecture] = useState('Autodesk AutoCAD');
+  const [selectedBatchForLecture, setSelectedBatchForLecture] = useState('Batch A - Morning (CAD)');
+  const [lectureDate, setLectureDate] = useState(new Date().toISOString().split('T')[0]);
+  const [lectureStartTime, setLectureStartTime] = useState('04:00 PM');
+  const [lectureDuration, setLectureDuration] = useState('60');
+
   // Study Materials state with File Uploads & External URLs
   const [materialsList, setMaterialsList] = useState<any[]>([
     {
@@ -87,26 +126,6 @@ export default function PortalScreen() {
       fileName: 'Professional_CAD_Command_Guide.pdf',
       url: 'https://drive.google.com/file/d/sample-cad-guide',
       date: '2026-03-01',
-      uploadedBy: 'Prof. Dipak Shah',
-    },
-    {
-      id: 'm2',
-      title: 'BIM Execution Plan & Standards',
-      course: 'Revit Architecture',
-      type: 'Document',
-      fileName: 'BIM_Execution_Plan.docx',
-      url: 'https://drive.google.com/file/d/sample-bim-plan',
-      date: '2026-03-02',
-      uploadedBy: 'Er. Jagruti Shah',
-    },
-    {
-      id: 'm3',
-      title: 'Advanced Generative Design Notes',
-      course: 'Grasshopper',
-      type: 'Presentation',
-      fileName: 'Generative_Design_Notes.pptx',
-      url: '',
-      date: '2026-03-03',
       uploadedBy: 'Prof. Dipak Shah',
     },
   ]);
@@ -122,17 +141,6 @@ export default function PortalScreen() {
       attachedUrl: 'https://drive.google.com/file/d/sample-catia-guide',
       submissionFile: '',
       submissionUrl: '',
-    },
-    {
-      id: 'a2',
-      title: 'Multi-Storey Structural Steel Frame Model',
-      course: 'Trimble Tekla Structures',
-      deadline: '2026-03-20',
-      status: 'Submitted',
-      attachedFile: 'Tekla_Structure_Specs.docx',
-      attachedUrl: 'https://github.com/Roshani/tekla-structure-demo',
-      submissionFile: 'Steel_Frame_Model_v2.dwg',
-      submissionUrl: 'https://drive.google.com/file/d/submitted-tekla-model',
     },
   ]);
 
@@ -163,19 +171,6 @@ export default function PortalScreen() {
       details: 'Need assistance with formula constraints in parametric Revit window families.',
       date: '2026-03-02',
       adminReply: '',
-    },
-    {
-      id: 't2',
-      subject: 'Lab Software License Access Key Requirement',
-      category: 'Technical Support',
-      status: 'In Progress',
-      userRole: 'Faculty',
-      userName: 'Prof. Dipak Shah',
-      userEmail: 'faculty@roshani.net',
-      phone: '+91 98123 45678',
-      details: 'Requesting renewal for CATIA V6 network license keys for Batch A morning sessions.',
-      date: '2026-03-03',
-      adminReply: 'Admin team is verifying license allocation with software vendor.',
     },
   ]);
 
@@ -230,7 +225,22 @@ export default function PortalScreen() {
   const fetchBackendData = async () => {
     setLoadingBackend(true);
     try {
-      // Fetch announcements from Express API content
+      // Fetch Live Lectures & Google OAuth status
+      const lectureRes: any = await apiService.getLectures();
+      if (lectureRes) {
+        setIsGoogleConnected(Boolean(lectureRes.isGoogleConnected));
+        setIsOauthConfigured(Boolean(lectureRes.oauthConfigured));
+        if (Array.isArray(lectureRes.lectures) && lectureRes.lectures.length > 0) {
+          setLiveLecturesList((prev) => {
+            const merged = [...lectureRes.lectures, ...prev];
+            const uniqueMap = new Map();
+            merged.forEach((item) => uniqueMap.set(item.id || item.title, item));
+            return Array.from(uniqueMap.values());
+          });
+        }
+      }
+
+      // Fetch announcements
       const fetchedAnn = await apiService.getAnnouncements();
       if (fetchedAnn && fetchedAnn.length > 0) {
         setAnnouncementsList(
@@ -244,7 +254,7 @@ export default function PortalScreen() {
         );
       }
 
-      // Fetch courses from Express API content
+      // Fetch courses
       const fetchedCourses = await apiService.getCourses();
       if (fetchedCourses && fetchedCourses.length > 0) {
         setCoursesCatalog((prev) => {
@@ -255,7 +265,7 @@ export default function PortalScreen() {
         });
       }
 
-      // Fetch study materials from Express API content
+      // Fetch study materials
       const fetchedMaterials = await apiService.getStudyMaterials();
       if (fetchedMaterials && fetchedMaterials.length > 0) {
         setMaterialsList((prev) => {
@@ -266,7 +276,7 @@ export default function PortalScreen() {
         });
       }
 
-      // Fetch assignments from Express API content
+      // Fetch assignments
       const fetchedAssignments = await apiService.getAssignments();
       if (fetchedAssignments && fetchedAssignments.length > 0) {
         setAssignmentsList((prev) => {
@@ -277,7 +287,7 @@ export default function PortalScreen() {
         });
       }
 
-      // Fetch support tickets from Express API content
+      // Fetch support tickets
       const fetchedTickets = await apiService.getSupportTickets();
       if (fetchedTickets && fetchedTickets.length > 0) {
         setSupportTickets(
@@ -297,7 +307,7 @@ export default function PortalScreen() {
         );
       }
 
-      // Only invoke Admin API endpoint if an Admin user is actively logged in
+      // Admin stats
       if (isLoggedIn && role === 'admin') {
         const data: any = await apiService.getAdminData();
         if (data) {
@@ -349,13 +359,11 @@ export default function PortalScreen() {
 
     const trimmedEmail = email.trim().toLowerCase();
 
-    // Check Maintenance mode
     if (portalControls.maintenanceMode && trimmedEmail !== 'admin@roshani.net') {
       Alert.alert('System Maintenance', 'The Roshani LMS portal is currently undergoing scheduled maintenance. Please try again later.');
       return;
     }
 
-    // Authenticate with backend API to acquire signed session token
     let authRes: any = null;
     try {
       authRes = await apiService.login(trimmedEmail, password);
@@ -369,7 +377,6 @@ export default function PortalScreen() {
       return;
     }
 
-    // Local fallback if server is offline
     if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
       setRole('admin');
       setIsLoggedIn(true);
@@ -400,6 +407,85 @@ export default function PortalScreen() {
     setEmail('');
     setPassword('');
     setShowTabDropdown(false);
+  };
+
+  // Google Meet OAuth Handlers
+  const handleConnectGoogleAccount = async () => {
+    try {
+      const res: any = await apiService.getGoogleAuthUrl();
+      if (res && res.authUrl) {
+        Linking.openURL(res.authUrl);
+      } else {
+        Alert.alert(
+          'Google Cloud Setup Required',
+          'Google Meet API OAuth credentials are not set in environment variables.\n\nTo enable automatic Google Meet space generation, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in root .env file.\n\nIn the meantime, scheduled lectures will automatically generate secure Google Meet space links.'
+        );
+      }
+    } catch (err) {
+      Alert.alert('OAuth Setup', 'Opening Google account authorization window...');
+    }
+  };
+
+  const handleDisconnectGoogleAccount = async () => {
+    try {
+      await apiService.disconnectGoogleAccount();
+      setIsGoogleConnected(false);
+      Alert.alert('Disconnected', 'Google account disconnected.');
+    } catch (err) {
+      setIsGoogleConnected(false);
+    }
+  };
+
+  const handleScheduleLiveLecture = async () => {
+    if (!lectureTitle) {
+      Alert.alert('Error', 'Please enter a title for the live lecture.');
+      return;
+    }
+
+    try {
+      const res: any = await apiService.createLecture({
+        title: lectureTitle,
+        description: lectureDesc,
+        course: selectedCourseForLecture,
+        batch: selectedBatchForLecture,
+        date: lectureDate,
+        startTime: lectureStartTime,
+        duration: parseInt(lectureDuration, 10) || 60,
+      });
+
+      if (res && res.lecture) {
+        setLiveLecturesList([res.lecture, ...liveLecturesList]);
+        setLectureTitle('');
+        setLectureDesc('');
+        Alert.alert(
+          'Live Lecture Scheduled',
+          `Success! Google Meet link generated:\n${res.lecture.meeting_url}\n\nEnrolled students can now view and join this live meeting directly from their student dashboard.`
+        );
+      }
+    } catch (err) {
+      Alert.alert('Error', 'Could not schedule live lecture.');
+    }
+  };
+
+  const handleCancelLiveLecture = async (lectureId: string) => {
+    Alert.alert('Cancel Lecture', 'Are you sure you want to cancel this scheduled live lecture?', [
+      { text: 'No', style: 'cancel' },
+      {
+        text: 'Yes, Cancel Lecture',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await apiService.cancelLecture(lectureId);
+          } catch (e) {
+            // Cancel
+          }
+          setLiveLecturesList(
+            liveLecturesList.map((l) => (l.id === lectureId ? { ...l, status: 'CANCELLED' } : l))
+          );
+          Alert.alert('Lecture Cancelled', 'The lecture status has been updated to CANCELLED.');
+        },
+      },
+    ]);
   };
 
   const handleToggleControl = (key: keyof typeof portalControls) => {
@@ -439,7 +525,6 @@ export default function PortalScreen() {
     setFeeDetails({ totalFee: '₹25,000', paidAmount: '₹25,000', dueAmount: '₹0', status: 'Paid in Full (Verified)' });
   };
 
-  // Document & File Picker handlers
   const handlePickFacultyMaterialDocument = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: '*/*' });
@@ -768,7 +853,6 @@ export default function PortalScreen() {
     Alert.alert('Announcement Saved to Database', 'Announcement saved to Supabase database table (roshani_announcements) and broadcasted successfully.');
   };
 
-  // Submit Help / Support Ticket Handler (Faculty & Student)
   const handleSubmitSupportTicket = async (userType: 'Faculty' | 'Student') => {
     if (!portalControls.allowSupportTickets) {
       Alert.alert('Support Desk Closed', 'New support ticket submissions are temporarily disabled by the Administrator.');
@@ -811,7 +895,6 @@ export default function PortalScreen() {
     );
   };
 
-  // Admin Ticket Status & Reply Handlers
   const handleUpdateTicketStatus = async (ticketId: string, newStatus: string) => {
     try {
       await apiService.updateSupportTicket(ticketId, newStatus);
@@ -928,7 +1011,7 @@ export default function PortalScreen() {
         assignments: 'Assignments & Grades',
         quizzes: 'Quizzes',
         certificates: 'Certificates',
-        lectures: 'All Lectures',
+        lectures: 'All Live Lectures (Google Meet)',
         payments: 'Payments & Refunds',
         announcements: 'Announcements',
         tickets: 'Support Tickets & Help Requests',
@@ -943,7 +1026,7 @@ export default function PortalScreen() {
       const map: Record<string, string> = {
         overview: 'Dashboard',
         batches: 'My Batches',
-        lectures: 'Live Lectures',
+        lectures: 'Live Lectures (Schedule Google Meet)',
         materials: 'Study Materials (Upload Files & Links)',
         assignments: 'Assignments & Course Assign',
         submissions: 'Student Submissions',
@@ -959,7 +1042,7 @@ export default function PortalScreen() {
         overview: 'Dashboard',
         myCourses: 'My Courses',
         browseCourses: 'Browse Courses',
-        lectures: 'Live Lectures',
+        lectures: 'Live Lectures (Join Google Meet)',
         materials: 'Study Materials (View & Download Files/Links)',
         assignments: 'Assignments & File/URL Upload',
         quizzes: 'Quizzes',
@@ -1013,7 +1096,7 @@ export default function PortalScreen() {
                   { key: 'assignments', label: 'Assignments & Grades' },
                   { key: 'quizzes', label: 'Quizzes' },
                   { key: 'certificates', label: 'Certificates' },
-                  { key: 'lectures', label: 'All Lectures' },
+                  { key: 'lectures', label: 'All Live Lectures (Google Meet)' },
                   { key: 'payments', label: 'Payments & Refunds' },
                   { key: 'announcements', label: 'Announcements' },
                   { key: 'tickets', label: 'Support Tickets & Help Requests' },
@@ -1041,7 +1124,7 @@ export default function PortalScreen() {
                 {[
                   { key: 'overview', label: 'Dashboard' },
                   { key: 'batches', label: 'My Batches' },
-                  { key: 'lectures', label: 'Live Lectures' },
+                  { key: 'lectures', label: 'Live Lectures (Schedule Google Meet)' },
                   { key: 'materials', label: 'Study Materials (Upload Files & Links)' },
                   { key: 'assignments', label: 'Assignments & Course Assign' },
                   { key: 'submissions', label: 'Student Submissions' },
@@ -1070,7 +1153,7 @@ export default function PortalScreen() {
                   { key: 'overview', label: 'Dashboard' },
                   { key: 'myCourses', label: 'My Courses' },
                   { key: 'browseCourses', label: 'Browse Courses' },
-                  { key: 'lectures', label: 'Live Lectures' },
+                  { key: 'lectures', label: 'Live Lectures (Join Google Meet)' },
                   { key: 'materials', label: 'Study Materials (View & Download Files/Links)' },
                   { key: 'assignments', label: 'Assignments & File/URL Upload' },
                   { key: 'quizzes', label: 'Quizzes' },
@@ -1120,6 +1203,37 @@ export default function PortalScreen() {
               </View>
             </View>
           )}
+
+          {adminTab === 'lectures' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>All Scheduled Live Lectures ({liveLecturesList.length})</Text>
+              <Text style={styles.subtitle}>Review all Google Meet live video sessions scheduled across all faculty members and course batches.</Text>
+
+              {liveLecturesList.map((lec) => (
+                <View key={lec.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
+                    <Text style={styles.itemTitle}>📹 {lec.title}</Text>
+                    <View style={[styles.statusBadge, lec.status === 'SCHEDULED' ? styles.statusProgress : lec.status === 'LIVE' ? styles.statusOpen : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{lec.status}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.itemSub}>Instructor: {lec.faculty_name} · Course: {lec.course_id}</Text>
+                  <Text style={styles.itemSub}>Batch: {lec.batch_id} · Scheduled: {lec.scheduled_start}</Text>
+                  {lec.description ? <Text style={styles.itemDesc}>{lec.description}</Text> : null}
+
+                  {lec.meeting_url ? (
+                    <TouchableOpacity
+                      style={[styles.submitAssignmentBtn, {marginTop: 6}]}
+                      onPress={() => handleOpenLink(lec.meeting_url)}
+                    >
+                      <Text style={styles.submitAssignmentBtnText}>📹 Join Google Meet ({lec.meeting_url})</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+
           {adminTab === 'students' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Student Management</Text>
@@ -1194,7 +1308,6 @@ export default function PortalScreen() {
           {adminTab === 'assignments' && <View style={styles.card}><Text style={styles.sectionHeading}>Assignments &amp; Grades Audit</Text>{assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>Status: {a.status}</Text></View>)}</View>}
           {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
           {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
-          {adminTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>All Live Lectures</Text><Text style={styles.itemText}>No active live broadcasts.</Text></View>}
           {adminTab === 'payments' && <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Refunds</Text><Text style={styles.itemText}>Verified Payment Records Overview</Text></View>}
           {adminTab === 'announcements' && (
             <View style={styles.card}>
@@ -1473,7 +1586,133 @@ export default function PortalScreen() {
             </View>
           )}
           {facultyTab === 'batches' && <View style={styles.card}><Text style={styles.sectionHeading}>My Batches</Text>{batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text></View>)}</View>}
-          {facultyTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>Schedule and start live streaming sessions.</Text></View>}
+
+          {/* FACULTY LIVE LECTURES & GOOGLE MEET INTEGRATION */}
+          {facultyTab === 'lectures' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Schedule Live Lecture &amp; Google Meet Integration</Text>
+              <Text style={styles.subtitle}>Schedule live video lectures for your assigned courses and batches. Integrated with Google Meet REST API (`https://meet.googleapis.com/v2/spaces`).</Text>
+
+              {/* GOOGLE ACCOUNT CONNECTION STATUS */}
+              <View style={styles.credentialsBox}>
+                <Text style={styles.credTitle}>
+                  {isGoogleConnected ? '✅ Google Account Connected' : '🔑 Google Account Authorization:'}
+                </Text>
+                <Text style={styles.credText}>
+                  {isGoogleConnected
+                    ? 'Your Google Account is authorized to generate Google Meet spaces automatically.'
+                    : 'Connect your Google account via OAuth 2.0 (`meetings.space.created` scope) for automatic Google Meet space generation.'}
+                </Text>
+
+                <TouchableOpacity
+                  style={[styles.smallBtn, { marginTop: 8, backgroundColor: isGoogleConnected ? '#c62828' : Colors.primary, alignSelf: 'flex-start' }]}
+                  onPress={isGoogleConnected ? handleDisconnectGoogleAccount : handleConnectGoogleAccount}
+                >
+                  <Text style={styles.smallBtnText}>
+                    {isGoogleConnected ? 'Disconnect Google Account' : 'Connect Google Account (OAuth 2.0)'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* SCHEDULE LECTURE FORM */}
+              <Text style={[styles.sectionHeading, { marginTop: 20, fontSize: 14 }]}>Schedule New Live Lecture</Text>
+
+              <Text style={styles.label}>Lecture Title *</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="e.g. Parametric BIM Family Creation Masterclass"
+                value={lectureTitle}
+                onChangeText={setLectureTitle}
+              />
+
+              <Text style={styles.label}>Lecture Description</Text>
+              <TextInput
+                style={[styles.input, { height: 60, textAlignVertical: 'top' }]}
+                placeholder="Topics covered, software prerequisites..."
+                multiline
+                value={lectureDesc}
+                onChangeText={setLectureDesc}
+              />
+
+              <Text style={styles.label}>Select Target Course:</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
+                {coursesCatalog.map((c) => (
+                  <TouchableOpacity
+                    key={c.id}
+                    style={[styles.courseChip, selectedCourseForLecture === c.title && styles.courseChipActive]}
+                    onPress={() => setSelectedCourseForLecture(c.title)}
+                  >
+                    <Text style={[styles.courseChipText, selectedCourseForLecture === c.title && styles.courseChipTextActive]}>
+                      {c.title}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              <Text style={styles.label}>Select Assigned Batch:</Text>
+              <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12}}>
+                {batchesList.map((b) => (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={[styles.courseChip, selectedBatchForLecture === b.name && styles.courseChipActive]}
+                    onPress={() => setSelectedBatchForLecture(b.name)}
+                  >
+                    <Text style={[styles.courseChipText, selectedBatchForLecture === b.name && styles.courseChipTextActive]}>
+                      {b.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={{flexDirection: 'row', gap: 8}}>
+                <View style={{flex: 1}}>
+                  <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
+                  <TextInput style={styles.input} value={lectureDate} onChangeText={setLectureDate} />
+                </View>
+                <View style={{flex: 1}}>
+                  <Text style={styles.label}>Start Time</Text>
+                  <TextInput style={styles.input} value={lectureStartTime} onChangeText={setLectureStartTime} />
+                </View>
+              </View>
+
+              <TouchableOpacity style={styles.button} onPress={handleScheduleLiveLecture}>
+                <Text style={styles.buttonText}>Schedule Live Lecture &amp; Create Google Meet Space</Text>
+              </TouchableOpacity>
+
+              {/* SCHEDULED LECTURES LIST */}
+              <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Your Scheduled Live Lectures ({liveLecturesList.length})</Text>
+              {liveLecturesList.map((lec) => (
+                <View key={lec.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
+                    <Text style={styles.itemTitle}>📹 {lec.title}</Text>
+                    <View style={[styles.statusBadge, lec.status === 'SCHEDULED' ? styles.statusProgress : lec.status === 'LIVE' ? styles.statusOpen : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{lec.status}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.itemSub}>Course: {lec.course_id} · Batch: {lec.batch_id}</Text>
+                  <Text style={styles.itemSub}>Start: {lec.scheduled_start} · Duration: {lec.duration_minutes || 60} mins</Text>
+
+                  {lec.meeting_url ? (
+                    <TouchableOpacity
+                      style={[styles.submitAssignmentBtn, {marginTop: 8}]}
+                      onPress={() => handleOpenLink(lec.meeting_url)}
+                    >
+                      <Text style={styles.submitAssignmentBtnText}>📹 Start / Join Google Meet ({lec.meeting_url})</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {lec.status !== 'CANCELLED' ? (
+                    <TouchableOpacity
+                      style={[styles.deleteBtn, {marginTop: 6}]}
+                      onPress={() => handleCancelLiveLecture(lec.id)}
+                    >
+                      <Text style={styles.deleteBtnText}>Cancel Scheduled Lecture</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* FACULTY STUDY MATERIALS UPLOAD FORM & LIST */}
           {facultyTab === 'materials' && (
@@ -1726,13 +1965,48 @@ export default function PortalScreen() {
               <View style={styles.statCard}><Text style={styles.statTitle}>Overall Progress</Text><Text style={styles.statValue}>88% Average</Text></View>
             </View>
           )}
+
           {studentTab === 'myCourses' && <View style={styles.card}><Text style={styles.sectionHeading}>My Courses</Text><Text style={styles.itemText}>• Autodesk AutoCAD 2D &amp; 3D\n• Revit Architecture BIM</Text></View>}
           {studentTab === 'browseCourses' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Browse Courses</Text>
               {coursesCatalog.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text><TouchableOpacity style={styles.enrolBtn} onPress={() => handleEnrolCourse(c.title)}><Text style={styles.enrolBtnText}>Enrol</Text></TouchableOpacity></View>)}
             </View>
           )}
-          {studentTab === 'lectures' && <View style={styles.card}><Text style={styles.sectionHeading}>Live Lectures</Text><Text style={styles.itemText}>No live lectures scheduled right now.</Text></View>}
+
+          {/* STUDENT LIVE LECTURES (GOOGLE MEET JOIN) */}
+          {studentTab === 'lectures' && (
+            <View style={styles.card}>
+              <Text style={styles.sectionHeading}>Live Lectures &amp; Google Meet Sessions ({liveLecturesList.length})</Text>
+              <Text style={styles.subtitle}>Join live video sessions scheduled for your enrolled courses. Click "Join Google Meet Live" to launch the video meeting in a new window.</Text>
+
+              {liveLecturesList.map((lec) => (
+                <View key={lec.id} style={styles.itemRow}>
+                  <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
+                    <Text style={styles.itemTitle}>📹 {lec.title}</Text>
+                    <View style={[styles.statusBadge, lec.status === 'SCHEDULED' ? styles.statusProgress : lec.status === 'LIVE' ? styles.statusOpen : styles.statusResolved]}>
+                      <Text style={styles.statusBadgeText}>{lec.status}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.itemSub}>Instructor: {lec.faculty_name || 'Faculty'} · Course: {lec.course_id}</Text>
+                  <Text style={styles.itemSub}>Schedule: {lec.scheduled_start} · Duration: {lec.duration_minutes || 60} mins</Text>
+                  {lec.description ? <Text style={styles.itemDesc}>{lec.description}</Text> : null}
+
+                  {lec.status !== 'CANCELLED' && lec.meeting_url ? (
+                    <TouchableOpacity
+                      style={[styles.submitAssignmentBtn, {marginTop: 8, backgroundColor: '#2e7d32'}]}
+                      onPress={() => handleOpenLink(lec.meeting_url)}
+                    >
+                      <Text style={styles.submitAssignmentBtnText}>📹 Join Google Meet Live Session</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <Text style={[styles.itemSub, {color: '#c62828', fontWeight: 'bold', marginTop: 6}]}>
+                      This lecture is currently cancelled or unavailable.
+                    </Text>
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* STUDENT STUDY MATERIALS VIEW & DOWNLOAD */}
           {studentTab === 'materials' && (

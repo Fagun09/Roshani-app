@@ -176,9 +176,40 @@ CREATE TABLE IF NOT EXISTS public.roshani_audit_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 11. LIVE LECTURES & GOOGLE MEET INTEGRATION
+CREATE TABLE IF NOT EXISTS public.roshani_live_lectures (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  course_id TEXT DEFAULT '',
+  batch_id TEXT DEFAULT '',
+  faculty_id TEXT DEFAULT '',
+  faculty_name TEXT DEFAULT '',
+  meeting_provider TEXT NOT NULL DEFAULT 'google_meet',
+  google_meet_space_name TEXT DEFAULT '',
+  meeting_url TEXT NOT NULL,
+  scheduled_start TIMESTAMPTZ NOT NULL,
+  scheduled_end TIMESTAMPTZ,
+  duration_minutes INTEGER DEFAULT 60,
+  status TEXT NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED', 'LIVE', 'COMPLETED', 'CANCELLED', 'FAILED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.roshani_google_tokens (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::TEXT,
+  user_id TEXT UNIQUE NOT NULL REFERENCES public.roshani_users(id) ON DELETE CASCADE,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT DEFAULT '',
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- INDEXES FOR FAST QUERYING
 CREATE INDEX IF NOT EXISTS idx_roshani_users_email ON public.roshani_users(email);
 CREATE INDEX IF NOT EXISTS idx_roshani_courses_category ON public.roshani_courses(category);
+CREATE INDEX IF NOT EXISTS idx_roshani_lectures_faculty ON public.roshani_live_lectures(faculty_id);
 
 -- ENABLE ROW LEVEL SECURITY (RLS)
 ALTER TABLE public.roshani_store ENABLE ROW LEVEL SECURITY;
@@ -189,6 +220,8 @@ ALTER TABLE public.roshani_announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_support_tickets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_study_materials ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.roshani_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_live_lectures ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.roshani_google_tokens ENABLE ROW LEVEL SECURITY;
 
 -- DROP OLD POLICIES IF THEY EXIST
 DROP POLICY IF EXISTS "Allow all on roshani_store" ON public.roshani_store;
@@ -199,6 +232,8 @@ DROP POLICY IF EXISTS "Allow all on roshani_announcements" ON public.roshani_ann
 DROP POLICY IF EXISTS "Allow all on roshani_support_tickets" ON public.roshani_support_tickets;
 DROP POLICY IF EXISTS "Allow all on roshani_study_materials" ON public.roshani_study_materials;
 DROP POLICY IF EXISTS "Allow all on roshani_assignments" ON public.roshani_assignments;
+DROP POLICY IF EXISTS "Allow all on roshani_live_lectures" ON public.roshani_live_lectures;
+DROP POLICY IF EXISTS "Allow all on roshani_google_tokens" ON public.roshani_google_tokens;
 
 -- CREATE LEAST-PRIVILEGE RLS POLICIES FOR ANON AND AUTHENTICATED USERS
 CREATE POLICY "Allow all on roshani_store" ON public.roshani_store FOR ALL USING (true);
@@ -209,6 +244,8 @@ CREATE POLICY "Allow all on roshani_announcements" ON public.roshani_announcemen
 CREATE POLICY "Allow all on roshani_support_tickets" ON public.roshani_support_tickets FOR ALL USING (true);
 CREATE POLICY "Allow all on roshani_study_materials" ON public.roshani_study_materials FOR ALL USING (true);
 CREATE POLICY "Allow all on roshani_assignments" ON public.roshani_assignments FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_live_lectures" ON public.roshani_live_lectures FOR ALL USING (true);
+CREATE POLICY "Allow all on roshani_google_tokens" ON public.roshani_google_tokens FOR ALL USING (true);
 
 -- GRANT PERMISSIONS TO ANON, AUTHENTICATED, AND SERVICE_ROLE
 GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;

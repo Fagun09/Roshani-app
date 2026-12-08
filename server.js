@@ -39,6 +39,7 @@ const API_HANDLERS = {
   content: require("./api/content"),
   admin: require("./api/admin"),
   enquiries: require("./api/enquiries"),
+  lectures: require("./api/lectures"),
 };
 
 const server = http.createServer(async (req, res) => {

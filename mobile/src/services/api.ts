@@ -242,6 +242,48 @@ export const apiService = {
     return res && res.supportTickets ? res.supportTickets : [];
   },
 
+  // Live Lectures & Google Meet API
+  getGoogleAuthUrl: async () => {
+    return request<any>('/lectures?action=google-auth-url', { method: 'GET' });
+  },
+
+  disconnectGoogleAccount: async () => {
+    return request<any>('/lectures/google/disconnect', { method: 'DELETE' });
+  },
+
+  getLectures: async () => {
+    const res = await request<any>('/lectures', { method: 'GET' });
+    return res || { lectures: [], isGoogleConnected: false, oauthConfigured: false };
+  },
+
+  createLecture: async (lectureData: {
+    title: string;
+    course?: string;
+    batch?: string;
+    date?: string;
+    startTime?: string;
+    duration?: number;
+    description?: string;
+  }) => {
+    return request<any>('/lectures', {
+      method: 'POST',
+      body: JSON.stringify(lectureData),
+    });
+  },
+
+  updateLectureStatus: async (lectureId: string, status: string) => {
+    return request<any>('/lectures', {
+      method: 'PATCH',
+      body: JSON.stringify({ lectureId, status }),
+    });
+  },
+
+  cancelLecture: async (lectureId: string) => {
+    return request<any>(`/lectures?lectureId=${encodeURIComponent(lectureId)}`, {
+      method: 'DELETE',
+    });
+  },
+
   getBlogs: () => request('/blogs', { method: 'GET' }),
   getContent: () => request('/content', { method: 'GET' }),
   getProfile: () => request('/profile', { method: 'GET' }),
