@@ -4,11 +4,16 @@ const { readBody, sendJson } = require("./_lib/auth");
 
 module.exports = async function handler(req, res) {
   try {
+    const db = await loadDb();
+
+    if (req.method === "GET") {
+      return sendJson(res, 200, { enquiries: db.enquiries || [] });
+    }
+
     if (req.method !== "POST") {
       return sendJson(res, 405, { error: "Method not allowed" });
     }
 
-    const db = await loadDb();
     const body = await readBody(req);
     const type = String(body.type || "general").trim();
     const data = body.data && typeof body.data === "object" ? body.data : body;
