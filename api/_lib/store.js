@@ -1090,6 +1090,33 @@ async function supabaseSet(db) {
       }));
       const { error: errU } = await supabaseClient.from("roshani_users").upsert(userRows);
       if (errU) console.error("Supabase user sync error:", errU.message);
+
+      const facultyUsers = db.users.filter((u) => u.role === "faculty" || u.role === "trainer");
+      if (facultyUsers.length > 0) {
+        const facultyRows = facultyUsers.map((f) => ({
+          id: String("fac-" + (f.id || f.email).replace(/[^a-zA-Z0-9]+/g, "-")),
+          user_id: String(f.id),
+          designation: String(f.organization || "Senior CAD/BIM Instructor"),
+          assigned_courses: ["Autodesk AutoCAD", "Revit Architecture BIM"],
+          assigned_batches: ["Batch A - Morning", "Batch B - Evening"],
+          created_at: f.createdAt || new Date().toISOString(),
+        }));
+        const { error: errF } = await supabaseClient.from("roshani_faculty_profiles").upsert(facultyRows);
+        if (errF) console.error("Supabase faculty profiles sync error:", errF.message);
+      }
+
+      const studentUsers = db.users.filter((u) => u.role === "student" || !u.role);
+      if (studentUsers.length > 0) {
+        const studentRows = studentUsers.map((s) => ({
+          id: String("std-" + (s.id || s.email).replace(/[^a-zA-Z0-9]+/g, "-")),
+          user_id: String(s.id),
+          enrolled_courses: ["Autodesk AutoCAD 2D & 3D", "Revit Architecture BIM"],
+          profile_completion: 40,
+          created_at: s.createdAt || new Date().toISOString(),
+        }));
+        const { error: errS } = await supabaseClient.from("roshani_student_profiles").upsert(studentRows);
+        if (errS) console.error("Supabase student profiles sync error:", errS.message);
+      }
     }
 
     if (Array.isArray(db.courses) && db.courses.length > 0) {
