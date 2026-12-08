@@ -230,32 +230,32 @@ export default function PortalScreen() {
   const fetchBackendData = async () => {
     setLoadingBackend(true);
     try {
-      // Fetch announcements from Supabase table roshani_announcements
+      // Fetch announcements from Express API content
       const fetchedAnn = await apiService.getAnnouncements();
       if (fetchedAnn && fetchedAnn.length > 0) {
         setAnnouncementsList(
           fetchedAnn.map((a: any) => ({
             id: a.id,
             title: a.title,
-            date: a.created_at ? new Date(a.created_at).toISOString().split('T')[0] : 'Today',
+            date: a.createdAt ? new Date(a.createdAt).toISOString().split('T')[0] : 'Today',
             content: a.content,
-            posted_by: a.posted_by,
+            posted_by: a.posted_by || a.postedBy,
           }))
         );
       }
 
-      // Fetch courses from Supabase table roshani_courses
+      // Fetch courses from Express API content
       const fetchedCourses = await apiService.getCourses();
       if (fetchedCourses && fetchedCourses.length > 0) {
         setCoursesCatalog((prev) => {
           const merged = [...fetchedCourses, ...prev];
           const uniqueMap = new Map();
-          merged.forEach((item) => uniqueMap.set(item.id || item.title, item));
+          merged.forEach((item) => uniqueMap.set(item.id || item.slug || item.title, item));
           return Array.from(uniqueMap.values());
         });
       }
 
-      // Fetch support tickets from Supabase table roshani_support_tickets
+      // Fetch support tickets from Express API content
       const fetchedTickets = await apiService.getSupportTickets();
       if (fetchedTickets && fetchedTickets.length > 0) {
         setSupportTickets(
@@ -264,18 +264,19 @@ export default function PortalScreen() {
             subject: t.subject,
             category: t.category,
             status: t.status || 'Open',
-            userRole: t.user_role || 'User',
-            userName: t.user_name || t.user_email,
-            userEmail: t.user_email,
+            userRole: t.userRole || 'User',
+            userName: t.userName || t.userEmail,
+            userEmail: t.userEmail,
             phone: t.phone,
             details: t.details,
-            date: t.created_at ? new Date(t.created_at).toISOString().split('T')[0] : 'Today',
-            adminReply: t.admin_reply || '',
+            date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : 'Today',
+            adminReply: t.adminReply || '',
           }))
         );
       }
 
-      if (role === 'admin') {
+      // Only invoke Admin API endpoint if an Admin user is actively logged in
+      if (isLoggedIn && role === 'admin') {
         const data: any = await apiService.getAdminData();
         if (data) {
           if (data.analytics) setBackendStats(data.analytics);
@@ -332,26 +333,27 @@ export default function PortalScreen() {
       return;
     }
 
-    // Check Admin default
+    // Authenticate with backend API to acquire signed session token
+    let authRes: any = null;
+    try {
+      authRes = await apiService.login(trimmedEmail, password);
+    } catch (err) {
+      // Fallback
+    }
+
+    if (authRes && authRes.user) {
+      setRole(authRes.user.role || 'student');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    // Local fallback if server is offline
     if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
       setRole('admin');
       setIsLoggedIn(true);
       return;
     }
 
-    // Attempt backend API authentication
-    try {
-      const res: any = await apiService.login(trimmedEmail, password);
-      if (res && res.user) {
-        setRole(res.user.role || 'student');
-        setIsLoggedIn(true);
-        return;
-      }
-    } catch (err) {
-      // Fallback
-    }
-
-    // Check registered active faculty accounts
     const matchedFaculty = facultyList.find(
       (f) => f.email.toLowerCase() === trimmedEmail && (f.password === password || !f.password)
     );
@@ -362,12 +364,16 @@ export default function PortalScreen() {
       return;
     }
 
-    // Default student check
     setRole('student');
     setIsLoggedIn(true);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await apiService.logout();
+    } catch (e) {
+      // Logout
+    }
     setIsLoggedIn(false);
     setEmail('');
     setPassword('');
@@ -596,7 +602,6 @@ export default function PortalScreen() {
       status: 'Published',
     };
 
-    // Save directly to Supabase table roshani_courses!
     try {
       await apiService.addCourse({
         title: newCourseTitle,
@@ -703,7 +708,6 @@ export default function PortalScreen() {
     const titleToPost = newAnnouncementTitle || 'Faculty Announcement';
     const contentToPost = newAnnouncementText;
 
-    // Save directly into Supabase database table roshani_announcements!
     try {
       await apiService.postAnnouncement(titleToPost, contentToPost, email);
     } catch (e) {

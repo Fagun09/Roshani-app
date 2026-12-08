@@ -6,15 +6,36 @@ export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_BASE_URL;
 
 let currentAuthToken = '';
 
+function getStoredToken(): string {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    const saved = window.localStorage.getItem('roshani_auth_token');
+    if (saved) return saved;
+  }
+  return currentAuthToken;
+}
+
+function setStoredToken(token: string) {
+  currentAuthToken = token;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    if (token) {
+      window.localStorage.setItem('roshani_auth_token', token);
+    } else {
+      window.localStorage.removeItem('roshani_auth_token');
+    }
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T | null> {
+  const token = getStoredToken();
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
   const config: RequestInit = {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
-      ...(currentAuthToken ? { Authorization: `Bearer ${currentAuthToken}`, Cookie: `auth_token=${currentAuthToken}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
+    credentials: 'include',
     ...options,
   };
 
@@ -39,11 +60,19 @@ export const apiService = {
     });
 
     if (apiRes && apiRes.token) {
-      currentAuthToken = apiRes.token;
+      setStoredToken(apiRes.token);
     }
 
     if (apiRes && apiRes.user) return apiRes;
     return null;
+  },
+
+  logout: async () => {
+    await request('/auth', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'logout' }),
+    });
+    setStoredToken('');
   },
 
   register: async (name: string, email: string, password: string, role = 'student') => {
