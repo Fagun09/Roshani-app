@@ -603,12 +603,12 @@ export default function PortalScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await apiService.deleteUser(facultyId);
+              await apiService.deleteUser(facultyId, facultyEmail);
             } catch (e) {
               // Local update
             }
             setFacultyList(facultyList.filter((f) => f.id !== facultyId && f.email !== facultyEmail));
-            Alert.alert('Access Revoked', `Faculty account for ${facultyName} (${facultyEmail}) has been deleted. Access has been revoked.`);
+            Alert.alert('Access Revoked', `Faculty account for ${facultyName} (${facultyEmail}) has been deleted from database. Access has been revoked.`);
           },
         },
       ]

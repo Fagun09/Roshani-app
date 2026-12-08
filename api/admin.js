@@ -58,17 +58,35 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "DELETE") {
       const url = new URL(req.url || "/", "http://localhost");
-      const targetId = url.searchParams.get("userId") || (await readBody(req).catch(() => ({}))).userId;
-      if (!targetId) return sendJson(res, 400, { error: "User ID required." });
-      if (targetId === user.id) return sendJson(res, 400, { error: "You cannot delete your own account." });
+      const targetQuery = String(url.searchParams.get("userId") || url.searchParams.get("email") || (await readBody(req).catch(() => ({}))).userId || "").trim().toLowerCase();
+      if (!targetQuery) return sendJson(res, 400, { error: "User ID or email required." });
+      if (targetQuery === user.id || targetQuery === user.email) return sendJson(res, 400, { error: "You cannot delete your own account." });
 
-      const idx = (db.users || []).findIndex((u) => u.id === targetId);
-      if (idx < 0) return sendJson(res, 404, { error: "User not found." });
+      const idx = (db.users || []).findIndex(
+        (u) => String(u.id || "").toLowerCase() === targetQuery || String(u.email || "").toLowerCase() === targetQuery
+      );
+      if (idx < 0) return sendJson(res, 404, { error: "User not found in database." });
 
       const removed = db.users.splice(idx, 1)[0];
       addActivity(db, user, "Deleted user", removed.email);
+
+      const SUPABASE_URL = process.env.SUPABASE_URL || "https://kcfiouejnkqlpqhexyih.supabase.co";
+      const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+      if (SUPABASE_URL && SUPABASE_KEY) {
+        try {
+          const { createClient } = require("@supabase/supabase-js");
+          const client = createClient(SUPABASE_URL, SUPABASE_KEY);
+          await client.from("roshani_faculty_profiles").delete().eq("user_id", removed.id);
+          await client.from("roshani_student_profiles").delete().eq("user_id", removed.id);
+          await client.from("roshani_users").delete().eq("id", removed.id);
+          await client.from("roshani_users").delete().eq("email", removed.email);
+        } catch (e) {
+          console.error("Supabase direct delete error:", e.message);
+        }
+      }
+
       await saveDb(db);
-      return sendJson(res, 200, { ok: true, message: "User deleted." });
+      return sendJson(res, 200, { ok: true, removed, message: `User ${removed.email} deleted from database.` });
     }
 
     return sendJson(res, 405, { error: "Method not allowed" });

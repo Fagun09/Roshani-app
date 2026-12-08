@@ -103,8 +103,9 @@ export const apiService = {
     });
   },
 
-  deleteUser: async (userId: string) => {
-    return request(`/admin?userId=${encodeURIComponent(userId)}`, {
+  deleteUser: async (userId: string, email?: string) => {
+    const query = email || userId;
+    return request(`/admin?userId=${encodeURIComponent(query)}&email=${encodeURIComponent(query)}`, {
       method: 'DELETE',
     });
   },
