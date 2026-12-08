@@ -12,6 +12,7 @@ module.exports = async function handler(req, res) {
         announcements: db.announcements || [],
         supportTickets: db.supportTickets || [],
         studyMaterials: db.studyMaterials || [],
+        assignments: db.assignments || [],
         services: db.services || [],
         categories: db.categories || [],
       });
@@ -107,6 +108,38 @@ module.exports = async function handler(req, res) {
         db.studyMaterials.unshift(materialObj);
         await saveDb(db);
         return sendJson(res, 201, { material: materialObj, message: "Study material published." });
+      }
+
+      if (action === "add-assignment") {
+        const assignObj = {
+          id: "a-" + crypto.randomBytes(4).toString("hex"),
+          title: body.title || "",
+          course: body.course || "",
+          deadline: body.deadline || "2026-04-01",
+          status: "Pending",
+          attachedFile: body.attachedFile || "",
+          attachedUrl: body.attachedUrl || "",
+          submissionFile: "",
+          submissionUrl: "",
+          createdAt: new Date().toISOString(),
+        };
+        db.assignments = db.assignments || [];
+        db.assignments.unshift(assignObj);
+        await saveDb(db);
+        return sendJson(res, 201, { assignment: assignObj, message: "Assignment created." });
+      }
+
+      if (action === "submit-assignment") {
+        const assignmentId = String(body.assignmentId || "").trim();
+        const item = (db.assignments || []).find((a) => a.id === assignmentId);
+        if (item) {
+          item.status = "Submitted";
+          item.submissionFile = body.submissionFile || "";
+          item.submissionUrl = body.submissionUrl || "";
+          await saveDb(db);
+          return sendJson(res, 200, { assignment: item, message: "Assignment submitted." });
+        }
+        return sendJson(res, 404, { error: "Assignment not found." });
       }
 
       return sendJson(res, 400, { error: "Unknown content action." });

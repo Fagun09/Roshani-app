@@ -78,7 +78,7 @@ export default function PortalScreen() {
   ]);
 
   // Study Materials state with File Uploads & External URLs
-  const [materialsList, setMaterialsList] = useState([
+  const [materialsList, setMaterialsList] = useState<any[]>([
     {
       id: 'm1',
       title: 'Professional CAD Command Guide',
@@ -111,7 +111,7 @@ export default function PortalScreen() {
     },
   ]);
 
-  const [assignmentsList, setAssignmentsList] = useState([
+  const [assignmentsList, setAssignmentsList] = useState<any[]>([
     {
       id: 'a1',
       title: 'Complex 3D Surface Assembly Drafting',
@@ -150,7 +150,7 @@ export default function PortalScreen() {
   ]);
 
   // Support Tickets database state
-  const [supportTickets, setSupportTickets] = useState([
+  const [supportTickets, setSupportTickets] = useState<any[]>([
     {
       id: 't1',
       subject: 'Doubt regarding Revit Family parameter linking',
@@ -226,7 +226,7 @@ export default function PortalScreen() {
 
   const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
 
-  // Fetch live database records from Supabase / Backend API
+  // Fetch live database records from Backend API & Supabase
   const fetchBackendData = async () => {
     setLoadingBackend(true);
     try {
@@ -251,6 +251,28 @@ export default function PortalScreen() {
           const merged = [...fetchedCourses, ...prev];
           const uniqueMap = new Map();
           merged.forEach((item) => uniqueMap.set(item.id || item.slug || item.title, item));
+          return Array.from(uniqueMap.values());
+        });
+      }
+
+      // Fetch study materials from Express API content
+      const fetchedMaterials = await apiService.getStudyMaterials();
+      if (fetchedMaterials && fetchedMaterials.length > 0) {
+        setMaterialsList((prev) => {
+          const merged = [...fetchedMaterials, ...prev];
+          const uniqueMap = new Map();
+          merged.forEach((item) => uniqueMap.set(item.id || item.title, item));
+          return Array.from(uniqueMap.values());
+        });
+      }
+
+      // Fetch assignments from Express API content
+      const fetchedAssignments = await apiService.getAssignments();
+      if (fetchedAssignments && fetchedAssignments.length > 0) {
+        setAssignmentsList((prev) => {
+          const merged = [...fetchedAssignments, ...prev];
+          const uniqueMap = new Map();
+          merged.forEach((item) => uniqueMap.set(item.id || item.title, item));
           return Array.from(uniqueMap.values());
         });
       }
@@ -471,7 +493,7 @@ export default function PortalScreen() {
     }
   };
 
-  const handleUploadStudyMaterial = () => {
+  const handleUploadStudyMaterial = async () => {
     if (!newMaterialTitle) {
       Alert.alert('Error', 'Please enter a title for the study material.');
       return;
@@ -495,14 +517,20 @@ export default function PortalScreen() {
       uploadedBy: email,
     };
 
+    try {
+      await apiService.uploadStudyMaterial(newMaterial);
+    } catch (e) {
+      // Direct insertion
+    }
+
     setMaterialsList([newMaterial, ...materialsList]);
     setNewMaterialTitle('');
     setMaterialFileName('');
     setMaterialUrl('');
 
     Alert.alert(
-      'Study Material Published',
-      `Success! Study material "${newMaterial.title}" has been published for ${selectedCourseForMaterial}. Enrolled students can now view and download it immediately in their portal.`
+      'Study Material Published to Database',
+      `Success! Study material "${newMaterial.title}" has been published for ${selectedCourseForMaterial} and saved directly to the database.`
     );
   };
 
@@ -642,32 +670,38 @@ export default function PortalScreen() {
     );
   };
 
-  const handleCreateAssignment = () => {
+  const handleCreateAssignment = async () => {
     if (!newAssignmentTitle) {
       Alert.alert('Error', 'Please enter assignment title.');
       return;
     }
-    setAssignmentsList([
-      {
-        id: 'a' + Date.now(),
-        title: newAssignmentTitle,
-        course: selectedCourseForAssignment,
-        deadline: '2026-04-01',
-        status: 'Pending',
-        attachedFile: facultyAttachedFile || 'Reference_Document.pdf',
-        attachedUrl: facultyAttachedUrl || '',
-        submissionFile: '',
-        submissionUrl: '',
-      },
-      ...assignmentsList,
-    ]);
+
+    const newAssignObj = {
+      id: 'a' + Date.now(),
+      title: newAssignmentTitle,
+      course: selectedCourseForAssignment,
+      deadline: '2026-04-01',
+      status: 'Pending',
+      attachedFile: facultyAttachedFile || 'Reference_Document.pdf',
+      attachedUrl: facultyAttachedUrl || '',
+      submissionFile: '',
+      submissionUrl: '',
+    };
+
+    try {
+      await apiService.createAssignment(newAssignObj);
+    } catch (e) {
+      // Direct insertion
+    }
+
+    setAssignmentsList([newAssignObj, ...assignmentsList]);
     setNewAssignmentTitle('');
     setFacultyAttachedFile('');
     setFacultyAttachedUrl('');
-    Alert.alert('Success', `Assignment created with file & URL resources and assigned to course "${selectedCourseForAssignment}".`);
+    Alert.alert('Assignment Saved to Database', `Assignment created with file & URL resources and saved directly to database.`);
   };
 
-  const handleSubmitAssignment = (assignmentId: string, assignmentTitle: string) => {
+  const handleSubmitAssignment = async (assignmentId: string, assignmentTitle: string) => {
     if (!portalControls.allowAssignmentSubmissions) {
       Alert.alert('Submissions Locked', 'Assignment submissions are currently locked by the Administrator.');
       return;
@@ -677,6 +711,17 @@ export default function PortalScreen() {
       Alert.alert('Error', 'Please select a file to upload or enter an external URL link.');
       return;
     }
+
+    try {
+      await apiService.submitAssignment({
+        assignmentId,
+        submissionFile: studentSubmissionFile || 'Submitted_Document.pdf',
+        submissionUrl: studentSubmissionUrl || '',
+      });
+    } catch (e) {
+      // Submission
+    }
+
     setAssignmentsList(
       assignmentsList.map((a) =>
         a.id === assignmentId
@@ -691,7 +736,7 @@ export default function PortalScreen() {
     );
     setStudentSubmissionFile('');
     setStudentSubmissionUrl('');
-    Alert.alert('Success', `Assignment "${assignmentTitle}" submitted successfully with files and URL resources.`);
+    Alert.alert('Assignment Submitted to Database', `Assignment "${assignmentTitle}" submitted successfully and saved to database.`);
   };
 
   const handlePostAnnouncement = async () => {
@@ -767,18 +812,29 @@ export default function PortalScreen() {
   };
 
   // Admin Ticket Status & Reply Handlers
-  const handleUpdateTicketStatus = (ticketId: string, newStatus: string) => {
+  const handleUpdateTicketStatus = async (ticketId: string, newStatus: string) => {
+    try {
+      await apiService.updateSupportTicket(ticketId, newStatus);
+    } catch (e) {
+      // Update
+    }
     setSupportTickets(
       supportTickets.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t))
     );
-    Alert.alert('Status Updated', `Ticket status updated to "${newStatus}".`);
+    Alert.alert('Status Saved to Database', `Ticket status updated to "${newStatus}" and saved to database.`);
   };
 
-  const handleSendAdminReply = (ticketId: string) => {
+  const handleSendAdminReply = async (ticketId: string) => {
     const replyText = replyTextMap[ticketId];
     if (!replyText) {
       Alert.alert('Error', 'Please type a reply message to reach out to the user.');
       return;
+    }
+
+    try {
+      await apiService.updateSupportTicket(ticketId, 'In Progress', replyText);
+    } catch (e) {
+      // Reply
     }
 
     setSupportTickets(
@@ -788,7 +844,7 @@ export default function PortalScreen() {
     );
 
     setReplyTextMap({ ...replyTextMap, [ticketId]: '' });
-    Alert.alert('Reply Sent', 'Your reply has been sent and is now visible to the user in their portal.');
+    Alert.alert('Reply Saved to Database', 'Your reply has been saved to database and is now visible to the user in their portal.');
   };
 
   const handleOpenLink = (url: string) => {

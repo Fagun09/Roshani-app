@@ -171,6 +171,48 @@ export const apiService = {
     return res && res.announcements ? res.announcements : [];
   },
 
+  // Study Materials (Express API /api/content)
+  uploadStudyMaterial: async (material: any) => {
+    return request<any>('/content', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'add-material',
+        ...material,
+      }),
+    });
+  },
+
+  getStudyMaterials: async () => {
+    const res = await request<any>('/content', { method: 'GET' });
+    return res && res.studyMaterials ? res.studyMaterials : [];
+  },
+
+  // Assignments (Express API /api/content)
+  createAssignment: async (assignment: any) => {
+    return request<any>('/content', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'add-assignment',
+        ...assignment,
+      }),
+    });
+  },
+
+  submitAssignment: async (submission: any) => {
+    return request<any>('/content', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'submit-assignment',
+        ...submission,
+      }),
+    });
+  },
+
+  getAssignments: async () => {
+    const res = await request<any>('/content', { method: 'GET' });
+    return res && res.assignments ? res.assignments : [];
+  },
+
   // Support Tickets (Express API /api/content)
   createSupportTicket: async (ticket: any) => {
     return request<any>('/content', {
@@ -178,6 +220,18 @@ export const apiService = {
       body: JSON.stringify({
         action: 'add-ticket',
         ...ticket,
+      }),
+    });
+  },
+
+  updateSupportTicket: async (ticketId: string, status?: string, adminReply?: string) => {
+    return request<any>('/content', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'update-ticket',
+        ticketId,
+        status,
+        adminReply,
       }),
     });
   },
