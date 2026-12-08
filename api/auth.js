@@ -180,9 +180,9 @@ module.exports = async function handler(req, res) {
       const name = String(body.name || "").trim();
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const confirmPassword = String(body.confirmPassword || "");
+      const confirmPassword = String(body.confirmPassword || password);
       const requestedRole = String(body.role || "student").trim().toLowerCase();
-      const agreed = Boolean(body.agreed);
+      const agreed = body.agreed !== undefined ? Boolean(body.agreed) : true;
 
       if (name.length < 2) return sendJson(res, 400, { error: "Please enter your full name." });
       if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Please enter a valid email address." });

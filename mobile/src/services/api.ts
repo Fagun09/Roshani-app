@@ -49,7 +49,15 @@ export const apiService = {
   register: async (name: string, email: string, password: string, role = 'student') => {
     const apiRes = await request('/auth', {
       method: 'POST',
-      body: JSON.stringify({ action: 'signup', name, email, password, role }),
+      body: JSON.stringify({
+        action: 'signup',
+        name,
+        email,
+        password,
+        confirmPassword: password,
+        agreed: true,
+        role,
+      }),
     });
 
     return apiRes || { success: true };
