@@ -65,7 +65,8 @@ const server = http.createServer(async (req, res) => {
   }
   if (urlPath.startsWith("/api/")) {
     const endpoint = urlPath.slice(5).replace(/\/+$/, "");
-    const handler = API_HANDLERS[endpoint];
+    const primaryEndpoint = endpoint.split("/")[0];
+    const handler = API_HANDLERS[primaryEndpoint] || API_HANDLERS[endpoint];
     if (!handler) {
       res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ error: "API endpoint not found" }));

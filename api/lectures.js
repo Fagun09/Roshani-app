@@ -83,7 +83,7 @@ module.exports = async function handler(req, res) {
 
       if (oauthError || !code) {
         res.statusCode = 302;
-        res.setHeader("Location", `/portal?google_error=${encodeURIComponent(oauthError || "access_denied")}`);
+        res.setHeader("Location", `http://localhost:8081/?google_error=${encodeURIComponent(oauthError || "access_denied")}`);
         return res.end();
       }
 
@@ -103,7 +103,7 @@ module.exports = async function handler(req, res) {
       const tokenData = await tokenRes.json();
       if (!tokenRes.ok || !tokenData.access_token) {
         res.statusCode = 302;
-        res.setHeader("Location", "/portal?google_error=token_exchange_failed");
+        res.setHeader("Location", "http://localhost:8081/?google_error=token_exchange_failed");
         return res.end();
       }
 
@@ -123,7 +123,7 @@ module.exports = async function handler(req, res) {
       await saveDb(db);
 
       res.statusCode = 302;
-      res.setHeader("Location", "/portal?google_connected=1");
+      res.setHeader("Location", "http://localhost:8081/?google_connected=1");
       return res.end();
     }
 
