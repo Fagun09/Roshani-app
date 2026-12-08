@@ -1636,9 +1636,9 @@ export default function PortalScreen() {
 
               <Text style={styles.label}>Select Target Course:</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
-                {coursesCatalog.map((c) => (
+                {coursesCatalog.map((c, idx) => (
                   <TouchableOpacity
-                    key={c.id}
+                    key={c.id ? `fac-lec-c-${c.id}` : `fac-lec-c-${idx}`}
                     style={[styles.courseChip, selectedCourseForLecture === c.title && styles.courseChipActive]}
                     onPress={() => setSelectedCourseForLecture(c.title)}
                   >
@@ -1651,9 +1651,9 @@ export default function PortalScreen() {
 
               <Text style={styles.label}>Select Assigned Batch:</Text>
               <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12}}>
-                {batchesList.map((b) => (
+                {batchesList.map((b, idx) => (
                   <TouchableOpacity
-                    key={b.id}
+                    key={b.id ? `fac-lec-b-${b.id}` : `fac-lec-b-${idx}`}
                     style={[styles.courseChip, selectedBatchForLecture === b.name && styles.courseChipActive]}
                     onPress={() => setSelectedBatchForLecture(b.name)}
                   >
@@ -1681,8 +1681,8 @@ export default function PortalScreen() {
 
               {/* SCHEDULED LECTURES LIST */}
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Your Scheduled Live Lectures ({liveLecturesList.length})</Text>
-              {liveLecturesList.map((lec) => (
-                <View key={lec.id} style={styles.itemRow}>
+              {liveLecturesList.map((lec, idx) => (
+                <View key={lec.id ? `fac-lec-${lec.id}` : `fac-lec-${idx}`} style={styles.itemRow}>
                   <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
                     <Text style={styles.itemTitle}>📹 {lec.title}</Text>
                     <View style={[styles.statusBadge, lec.status === 'SCHEDULED' ? styles.statusProgress : lec.status === 'LIVE' ? styles.statusOpen : styles.statusResolved]}>
