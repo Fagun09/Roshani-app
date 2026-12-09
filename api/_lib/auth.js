@@ -136,10 +136,11 @@ function sanitizeUser(u) {
   if (!u) return null;
   return {
     id: u.id,
-    name: u.name,
+    name: u.name || (u.email ? u.email.split("@")[0] : "User"),
     email: u.email,
     role: u.role,
     verified: Boolean(u.verified),
+    picture: u.picture || u.avatar || "",
     bio: u.bio || "",
     phone: u.phone || "",
     organization: u.organization || "",

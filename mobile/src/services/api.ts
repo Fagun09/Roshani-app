@@ -92,6 +92,27 @@ export const apiService = {
     return apiRes || { success: true };
   },
 
+  verifyOtp: async (pendingToken: string, otp: string) => {
+    const apiRes = await request<any>('/auth', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'verify-otp', pendingToken, otp }),
+    });
+
+    if (apiRes && apiRes.token) {
+      setStoredToken(apiRes.token);
+    }
+
+    if (apiRes && apiRes.user) {
+      return { success: true, user: apiRes.user };
+    }
+    return { success: false, error: (apiRes && apiRes.error) || 'Verification failed.' };
+  },
+
+  googleLoginUrl: (appRedirect?: string) => {
+    const base = `${API_BASE_URL}/auth?provider=google&client=app`;
+    return appRedirect ? `${base}&app_redirect=${encodeURIComponent(appRedirect)}` : base;
+  },
+
   getAdminData: async () => {
     return request<any>('/admin', { method: 'GET' });
   },

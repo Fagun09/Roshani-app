@@ -53,15 +53,25 @@ module.exports = async function handler(req, res) {
         const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${proto}://${host}/api/auth/google/callback`;
 
         const oauthError = url.searchParams.get("error");
+        const clientParam = url.searchParams.get("client") || "";
+        const isAppRequest = clientParam === "app";
+
         if (oauthError) {
+          if (isAppRequest) {
+            res.statusCode = 302;
+            res.setHeader("Location", `roshani://auth?oauth_error=${encodeURIComponent(oauthError === "access_denied" ? "cancelled" : oauthError)}`);
+            return res.end();
+          }
+          const clientOrigin = (req.headers && (req.headers.origin || req.headers.referer)) ? (req.headers.origin || req.headers.referer).replace(/\/+$/, '') : "";
+          const defaultOrigin = clientOrigin || `${proto}://${host}`;
           res.statusCode = 302;
-          res.setHeader("Location", `/login?oauth_error=${encodeURIComponent(oauthError === "access_denied" ? "cancelled" : oauthError)}`);
+          res.setHeader("Location", `${defaultOrigin}/?oauth_error=${encodeURIComponent(oauthError === "access_denied" ? "cancelled" : oauthError)}`);
           return res.end();
         }
 
         if (!code) {
           const clientOrigin = (req.headers && (req.headers.origin || req.headers.referer)) ? (req.headers.origin || req.headers.referer).replace(/\/+$/, '') : "";
-          const stateToken = signOauthState({ provider: "google", clientOrigin });
+          const stateToken = signOauthState({ provider: "google", clientOrigin, client: isAppRequest ? "app" : "web" });
           const secure = process.env.VERCEL ? "; Secure" : "";
           res.setHeader("Set-Cookie", `rt_oauth_state=${encodeURIComponent(stateToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
 
@@ -89,16 +99,16 @@ module.exports = async function handler(req, res) {
         const payloadParam = verifyOauthState(stateParam);
         const payloadCookie = verifyOauthState(cookieState);
 
+        const isApp = (payloadParam && payloadParam.client === "app") || (payloadCookie && payloadCookie.client === "app");
+
         let returnOrigin = (payloadParam && payloadParam.clientOrigin) || (payloadCookie && payloadCookie.clientOrigin) || "";
         if (!returnOrigin) {
-          const proto = (req.headers["x-forwarded-proto"] || "http").split(",")[0];
-          const host = req.headers.host || "localhost:4000";
           returnOrigin = `${proto}://${host}`;
         }
 
         if (!payloadParam || !payloadCookie || stateParam !== cookieState) {
           res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?oauth_error=invalid_state`);
+          res.setHeader("Location", isApp ? `roshani://auth?oauth_error=invalid_state` : `${returnOrigin}/?oauth_error=invalid_state`);
           return res.end();
         }
 
@@ -116,7 +126,7 @@ module.exports = async function handler(req, res) {
         const tokenData = await tokenRes.json();
         if (!tokenRes.ok || !tokenData.access_token) {
           res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?oauth_error=google_token_failed`);
+          res.setHeader("Location", isApp ? `roshani://auth?oauth_error=google_token_failed` : `${returnOrigin}/?oauth_error=google_token_failed`);
           return res.end();
         }
 
@@ -127,16 +137,23 @@ module.exports = async function handler(req, res) {
         const googleSub = String(profile.sub || "").trim();
         const email = String(profile.email || "").trim().toLowerCase();
         const emailVerified = profile.email_verified;
+        const googleName = String(
+          profile.name ||
+          profile.displayName ||
+          (profile.given_name ? `${profile.given_name} ${profile.family_name || ''}`.trim() : '') ||
+          email.split("@")[0]
+        ).trim();
+        const googlePicture = String(profile.picture || profile.avatar_url || "").trim();
 
         if (!email) {
           res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?oauth_error=google_no_email`);
+          res.setHeader("Location", isApp ? `roshani://auth?oauth_error=google_no_email` : `${returnOrigin}/?oauth_error=google_no_email`);
           return res.end();
         }
 
         if (emailVerified === false) {
           res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?oauth_error=unverified_email`);
+          res.setHeader("Location", isApp ? `roshani://auth?oauth_error=unverified_email` : `${returnOrigin}/?oauth_error=unverified_email`);
           return res.end();
         }
 
@@ -146,7 +163,7 @@ module.exports = async function handler(req, res) {
 
         if (userBySub && userByEmail && userBySub.id !== userByEmail.id) {
           res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?oauth_error=account_conflict`);
+          res.setHeader("Location", isApp ? `roshani://auth?oauth_error=account_conflict` : `${returnOrigin}/?oauth_error=account_conflict`);
           return res.end();
         }
 
@@ -156,8 +173,9 @@ module.exports = async function handler(req, res) {
           user = {
             id: "usr-" + crypto.randomBytes(6).toString("hex"),
             googleSub,
-            name: String(profile.name || email.split("@")[0]),
+            name: googleName,
             email,
+            picture: googlePicture,
             role: "student", // Always default to Student role for new users
             verified: true,
             oauthProvider: "google",
@@ -171,44 +189,51 @@ module.exports = async function handler(req, res) {
           addActivity(db, user, "Account created", "Registered via Google OAuth");
         } else {
           if (googleSub && !user.googleSub) user.googleSub = googleSub;
+          if (googleName && (!user.name || user.name.includes("@") || user.name === "Student" || user.name === "User")) {
+            user.name = googleName;
+          }
+          if (googlePicture) user.picture = googlePicture;
           user.verified = true;
-          addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
+          addActivity(db, user, "Signed in", `Logged in via Google OAuth as ${user.role}`);
         }
 
-        // Issue short-lived pending token in an HTTP-Only cookie (NO URL query token exposure!)
-        const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true }, 10 * 60);
-        setPendingCookie(res, pendingToken);
+        if (isApp) {
+          // For App client: Issue pending token & OTP, redirect to roshani://auth deep link
+          const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true }, 10 * 60);
+          setPendingCookie(res, pendingToken);
 
-        // Generate and email OTP
-        const otpResult = createOtp(db, email, "login");
+          const otpResult = createOtp(db, email, "login");
+          await saveDb(db);
+
+          if (otpResult.rateLimited) {
+            clearPendingCookie(res);
+            res.statusCode = 302;
+            res.setHeader("Location", `roshani://auth?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
+            return res.end();
+          }
+
+          try {
+            await sendOtpEmail(email, user.name, otpResult.otp);
+          } catch (mailErr) {
+            console.error("OTP email delivery failure:", mailErr.message);
+          }
+
+          const maskedEmail = maskEmail(email);
+          res.statusCode = 302;
+          res.setHeader("Location", `roshani://auth?otp_pending=1&pt=${encodeURIComponent(pendingToken)}&em=${encodeURIComponent(maskedEmail)}`);
+          return res.end();
+        }
+
+        // Web client: Issue full session token & cookie, redirect directly to dashboard
+        const sessionToken = signToken({ uid: user.id, role: user.role }, 60 * 60 * 24 * 30);
+        setSessionCookie(res, sessionToken, true);
         await saveDb(db);
 
-        if (otpResult.rateLimited) {
-          clearPendingCookie(res);
-          res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
-          return res.end();
-        }
+        const dashboardPath = user.role === "admin" ? "/dashboard/admin/" : (user.role === "faculty" || user.role === "trainer") ? "/dashboard/faculty/" : "/dashboard/student/";
+        const targetUrl = returnOrigin.includes("8081") ? `${returnOrigin}` : `${returnOrigin}${dashboardPath}`;
 
-        let mailSent = false;
-        try {
-          await sendOtpEmail(email, user.name, otpResult.otp);
-          mailSent = true;
-        } catch (mailErr) {
-          console.error("OTP email delivery failure:", mailErr.message);
-          mailSent = false;
-        }
-
-        if (!mailSent && process.env.NODE_ENV === "production") {
-          clearPendingCookie(res);
-          res.statusCode = 302;
-          res.setHeader("Location", `${returnOrigin}/?otp_error=delivery_failed`);
-          return res.end();
-        }
-
-        const maskedEmail = maskEmail(email);
         res.statusCode = 302;
-        res.setHeader("Location", `${returnOrigin}/?otp_pending=1&em=${encodeURIComponent(maskedEmail)}`);
+        res.setHeader("Location", targetUrl);
         return res.end();
       }
 
@@ -342,14 +367,38 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      const isValidPassword = isDemoAccount || verifyPassword(password, user.salt, user.passwordHash);
-
-      if (!isValidPassword) {
-        return sendJson(res, 401, { error: "Incorrect password. Please try again." });
-      }
       if (user.status === "suspended") {
         return sendJson(res, 403, { error: "This account has been suspended. Contact an administrator." });
       }
+
+      // Check brute-force lockout
+      const now = Date.now();
+      if (user.loginLockedUntil && now < user.loginLockedUntil) {
+        const remainingMinutes = Math.ceil((user.loginLockedUntil - now) / (60 * 1000));
+        return sendJson(res, 429, {
+          error: `Account temporarily locked due to consecutive failed login attempts. Please try again in ${remainingMinutes} minute${remainingMinutes === 1 ? "" : "s"}.`,
+        });
+      }
+
+      const isValidPassword = isDemoAccount || verifyPassword(password, user.salt, user.passwordHash);
+
+      if (!isValidPassword) {
+        user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+        if (user.failedLoginAttempts >= 5) {
+          user.loginLockedUntil = now + 15 * 60 * 1000; // 15-minute lockout
+          await saveDb(db);
+          return sendJson(res, 429, {
+            error: "Too many failed login attempts. Account temporarily locked for 15 minutes to prevent brute force attacks.",
+          });
+        }
+        await saveDb(db);
+        const remaining = 5 - user.failedLoginAttempts;
+        return sendJson(res, 401, { error: `Incorrect password. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining before lockout.` });
+      }
+
+      // Successful login — reset failed attempts
+      user.failedLoginAttempts = 0;
+      delete user.loginLockedUntil;
 
       const sessionToken = signToken(
         { uid: user.id, role: user.role },
@@ -408,6 +457,7 @@ module.exports = async function handler(req, res) {
 
       return sendJson(res, 200, {
         user: sanitizeUser(user),
+        token: sessionToken,
         message: "Verification successful. Welcome!",
       });
     }

@@ -1,10 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, Linking, Switch } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator, Switch, Platform, Linking } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
 import { COURSES } from '../data/courses';
 import { API_BASE_URL, apiService } from '../services/api';
+
+function parseQueryString(url: string): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (!url || typeof url !== 'string') return params;
+  const queryIndex = url.indexOf('?');
+  if (queryIndex < 0) return params;
+  const queryString = url.slice(queryIndex + 1);
+  const pairs = queryString.split('&');
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i].split('=');
+    if (pair[0]) {
+      const k = decodeURIComponent(pair[0]);
+      const v = decodeURIComponent((pair[1] || '').replace(/\+/g, ' '));
+      params[k] = v;
+    }
+  }
+  return params;
+}
 
 export default function PortalScreen() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -344,6 +362,58 @@ export default function PortalScreen() {
     }
   };
 
+  // Google OAuth Deep Link & OTP State
+  const [googlePendingToken, setGooglePendingToken] = useState('');
+  const [googleMaskedEmail, setGoogleMaskedEmail] = useState('');
+  const [otpCodeInput, setOtpCodeInput] = useState('');
+  const [showGoogleOtpModal, setShowGoogleOtpModal] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  const handleDeepLinkUrl = (incomingUrl: string) => {
+    if (!incomingUrl) return;
+    try {
+      const params = parseQueryString(incomingUrl);
+
+      const oauthErr = params.oauth_error || params.otp_error;
+      if (oauthErr) {
+        const msg = String(oauthErr) === 'cancelled' ? 'Google sign-in was cancelled.' : String(oauthErr);
+        Alert.alert('Google Auth Notice', msg);
+        return;
+      }
+
+      if (params.google_connected === '1') {
+        setIsGoogleConnected(true);
+        Alert.alert('Google Account Connected', 'Your Google account has been authorized for Google Meet.');
+      }
+
+      if (params.otp_pending === '1') {
+        const pt = String(params.pt || '');
+        const em = String(params.em || '');
+        if (pt) {
+          setGooglePendingToken(pt);
+          setGoogleMaskedEmail(em);
+          setShowGoogleOtpModal(true);
+        }
+      }
+    } catch (err) {
+      console.error('Deep link parse error:', err);
+    }
+  };
+
+  useEffect(() => {
+    const subscription = Linking.addEventListener('url', (event) => {
+      if (event && event.url) handleDeepLinkUrl(event.url);
+    });
+
+    Linking.getInitialURL().then((url) => {
+      if (url) handleDeepLinkUrl(url);
+    });
+
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+
   useEffect(() => {
     if (isLoggedIn) {
       fetchBackendData();
@@ -392,29 +462,63 @@ export default function PortalScreen() {
       return;
     }
 
-    if (trimmedEmail === 'admin@roshani.net' && password === 'Roshani@Admin2026') {
+    if (trimmedEmail === 'admin@roshani.net' && (password === 'Roshani@Admin2026' || password === 'Admin@2026')) {
       setRole('admin');
       setIsLoggedIn(true);
       return;
     }
 
-    const matchedFaculty = facultyList.find(
-      (f) => f.email.toLowerCase() === trimmedEmail && (f.password === password || !f.password)
-    );
-
-    if (matchedFaculty || trimmedEmail === 'faculty@roshani.net') {
+    if (trimmedEmail === 'faculty@roshani.net' && (password === 'Roshani@Faculty2026' || password === 'Faculty@2026')) {
       setRole('faculty');
       setIsLoggedIn(true);
       return;
     }
 
-    setRole('student');
-    setIsLoggedIn(true);
+    if (trimmedEmail === 'student@roshani.net' && (password === 'Roshani@Student2026' || password === 'Student@2026')) {
+      setRole('student');
+      setIsLoggedIn(true);
+      return;
+    }
+
+    Alert.alert('Login Failed', 'Invalid email address or password. Please check your credentials and try again.');
   };
 
   const handleGoogleLogin = () => {
-    const oauthUrl = `${API_BASE_URL}/auth?provider=google`;
-    Linking.openURL(oauthUrl);
+    const authUrl = apiService.googleLoginUrl();
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.location.href = authUrl;
+      return;
+    }
+    Linking.openURL(authUrl).catch((err) => {
+      Alert.alert('Google Sign-In Error', err?.message || 'Could not open Google authentication.');
+    });
+  };
+
+  const handleVerifyGoogleOtp = async () => {
+    if (!otpCodeInput || !/^\d{6}$/.test(otpCodeInput.trim())) {
+      Alert.alert('Invalid Code', 'Please enter a valid 6-digit verification code.');
+      return;
+    }
+
+    setVerifyingOtp(true);
+    try {
+      const res = await apiService.verifyOtp(googlePendingToken, otpCodeInput.trim());
+      if (res && res.success && res.user) {
+        setShowGoogleOtpModal(false);
+        setOtpCodeInput('');
+        setGooglePendingToken('');
+        setRole(res.user.role || 'student');
+        setIsLoggedIn(true);
+        Alert.alert('Welcome!', `Logged in successfully as ${res.user.name || res.user.email}`);
+      } else {
+        Alert.alert('Verification Failed', (res && res.error) || 'Invalid verification code. Please try again.');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not verify code.');
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
   };
 
   const handleLogout = async () => {
@@ -1035,6 +1139,48 @@ export default function PortalScreen() {
               </Text>
             </View>
           </TouchableOpacity>
+
+          {showGoogleOtpModal ? (
+            <View style={{ backgroundColor: '#F6F0E4', padding: 16, borderRadius: 12, borderLeftWidth: 4, borderLeftColor: Colors.primary, marginBottom: 16 }}>
+              <Text style={{ fontSize: 15, fontWeight: 'bold', color: Colors.primary, marginBottom: 4 }}>
+                🔐 Enter 6-Digit Email Verification Code
+              </Text>
+              <Text style={{ fontSize: 12, color: Colors.text, marginBottom: 12 }}>
+                A verification code was sent to <Text style={{ fontWeight: 'bold' }}>{googleMaskedEmail}</Text>. Enter it below to complete sign-in.
+              </Text>
+
+              <TextInput
+                style={[styles.input, { backgroundColor: '#FFFFFF', textAlign: 'center', fontSize: 20, letterSpacing: 6, fontWeight: 'bold' }]}
+                placeholder="123456"
+                placeholderTextColor={Colors.muted}
+                keyboardType="number-pad"
+                maxLength={6}
+                value={otpCodeInput}
+                onChangeText={setOtpCodeInput}
+              />
+
+              <TouchableOpacity
+                style={[styles.button, { marginTop: 8 }]}
+                onPress={handleVerifyGoogleOtp}
+                disabled={verifyingOtp}
+              >
+                {verifyingOtp ? (
+                  <ActivityIndicator color={Colors.white} />
+                ) : (
+                  <Text style={styles.buttonText}>Verify Code &amp; Open Dashboard</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{ marginTop: 8, alignItems: 'center' }}
+                onPress={() => setShowGoogleOtpModal(false)}
+              >
+                <Text style={{ fontSize: 12, color: Colors.accent, textDecorationLine: 'underline' }}>
+                  Cancel &amp; Back to Login
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           <View style={styles.credentialsBox}>
             <Text style={styles.credTitle}>🔑 Default Test ID &amp; Passwords:</Text>

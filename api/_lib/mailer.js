@@ -8,11 +8,11 @@
 const nodemailer = require("nodemailer");
 
 function createTransport() {
-  const host = process.env.EMAIL_HOST || "smtp.gmail.com";
-  const port = Number(process.env.EMAIL_PORT) || 587;
+  const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT || process.env.EMAIL_PORT) || 587;
   const secure = String(process.env.EMAIL_SECURE || "false").toLowerCase() === "true";
-  const user = process.env.EMAIL_USER || "";
-  const pass = process.env.EMAIL_PASS || "";
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER || "";
+  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS || "";
 
   if (!user || !pass) {
     // Return a no-op transporter in dev when credentials are not configured
