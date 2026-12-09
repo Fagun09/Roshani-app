@@ -759,7 +759,11 @@
       if (data && data.authenticated && data.user) {
         RT.currentUser = data.user;
         updateNavAuthUI();
-        if (RT.onRouteRefresh) RT.onRouteRefresh();
+        if (window.location.pathname === "/login") {
+          redirectToDashboard(data.user);
+        } else if (RT.onRouteRefresh) {
+          RT.onRouteRefresh();
+        }
       }
     } catch {
       // Offline fallback
