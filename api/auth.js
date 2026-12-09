@@ -5,9 +5,14 @@ const {
   verifyPassword,
   signToken,
   verifyToken,
+  parseCookies,
   getSessionUser,
   setSessionCookie,
   clearSessionCookie,
+  setPendingCookie,
+  clearPendingCookie,
+  signOauthState,
+  verifyOauthState,
   sanitizeUser,
   readBody,
   sendJson,
@@ -47,15 +52,45 @@ module.exports = async function handler(req, res) {
         const host = req.headers.host || "localhost:4000";
         const redirectUri = process.env.GOOGLE_REDIRECT_URI || `${proto}://${host}/api/auth/google/callback`;
 
+        const oauthError = url.searchParams.get("error");
+        if (oauthError) {
+          res.statusCode = 302;
+          res.setHeader("Location", `/login?oauth_error=${encodeURIComponent(oauthError === "access_denied" ? "cancelled" : oauthError)}`);
+          return res.end();
+        }
+
         if (!code) {
+          const stateToken = signOauthState({ provider: "google" });
+          const secure = process.env.VERCEL ? "; Secure" : "";
+          res.setHeader("Set-Cookie", `rt_oauth_state=${encodeURIComponent(stateToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
+
           const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
           authUrl.searchParams.set("client_id", process.env.GOOGLE_CLIENT_ID);
           authUrl.searchParams.set("redirect_uri", redirectUri);
           authUrl.searchParams.set("response_type", "code");
           authUrl.searchParams.set("scope", "openid email profile");
           authUrl.searchParams.set("prompt", "select_account");
+          authUrl.searchParams.set("state", stateToken);
           res.statusCode = 302;
           res.setHeader("Location", authUrl.toString());
+          return res.end();
+        }
+
+        // Validate state token against dual HMAC & HTTP-Only cookie
+        const cookies = parseCookies(req);
+        const stateParam = url.searchParams.get("state") || "";
+        const cookieState = cookies["rt_oauth_state"] || "";
+
+        // Clear state cookie
+        const secure = process.env.VERCEL ? "; Secure" : "";
+        res.setHeader("Set-Cookie", `rt_oauth_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
+
+        const payloadParam = verifyOauthState(stateParam);
+        const payloadCookie = verifyOauthState(cookieState);
+
+        if (!payloadParam || !payloadCookie || stateParam !== cookieState) {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=invalid_state");
           return res.end();
         }
 
@@ -81,20 +116,41 @@ module.exports = async function handler(req, res) {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
         });
         const profile = await profileRes.json();
+        const googleSub = String(profile.sub || "").trim();
         const email = String(profile.email || "").trim().toLowerCase();
+        const emailVerified = profile.email_verified;
+
         if (!email) {
           res.statusCode = 302;
           res.setHeader("Location", "/login?oauth_error=google_no_email");
           return res.end();
         }
 
-        let user = db.users.find((u) => u.email === email);
+        if (emailVerified === false) {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=unverified_email");
+          return res.end();
+        }
+
+        // Check for Google account conflicts
+        const userBySub = db.users.find((u) => u.googleSub && u.googleSub === googleSub);
+        const userByEmail = db.users.find((u) => u.email && u.email.trim().toLowerCase() === email);
+
+        if (userBySub && userByEmail && userBySub.id !== userByEmail.id) {
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?oauth_error=account_conflict");
+          return res.end();
+        }
+
+        let user = userBySub || userByEmail;
+
         if (!user) {
           user = {
             id: "usr-" + crypto.randomBytes(6).toString("hex"),
+            googleSub,
             name: String(profile.name || email.split("@")[0]),
             email,
-            role: "student",
+            role: "student", // Always default to Student role for new users
             verified: true,
             oauthProvider: "google",
             bio: "",
@@ -106,36 +162,45 @@ module.exports = async function handler(req, res) {
           db.users.push(user);
           addActivity(db, user, "Account created", "Registered via Google OAuth");
         } else {
+          if (googleSub && !user.googleSub) user.googleSub = googleSub;
           user.verified = true;
           addActivity(db, user, "Signed in (pending OTP)", "Google OAuth passed, awaiting 2FA");
         }
 
-        // Issue a short-lived pending token (not a full session) so the OTP
-        // screen can identify the user without granting dashboard access yet.
+        // Issue short-lived pending token in an HTTP-Only cookie (NO URL query token exposure!)
         const pendingToken = signToken({ uid: user.id, role: user.role, pending2fa: true }, 10 * 60);
+        setPendingCookie(res, pendingToken);
 
         // Generate and email OTP
         const otpResult = createOtp(db, email, "login");
         await saveDb(db);
 
         if (otpResult.rateLimited) {
+          clearPendingCookie(res);
           res.statusCode = 302;
           res.setHeader("Location", `/login?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
           return res.end();
         }
 
-        // Send OTP email (non-blocking on failure — dev fallback logs to console)
+        let mailSent = false;
         try {
           await sendOtpEmail(email, user.name, otpResult.otp);
+          mailSent = true;
         } catch (mailErr) {
-          console.error("OTP email send error:", mailErr.message);
+          console.error("OTP email delivery failure:", mailErr.message);
+          mailSent = false;
         }
 
-        // Redirect to OTP verification screen with pending token in query param
-        // The pending token is short-lived and limited to completing OTP only.
+        if (!mailSent && process.env.NODE_ENV === "production") {
+          clearPendingCookie(res);
+          res.statusCode = 302;
+          res.setHeader("Location", "/login?otp_error=delivery_failed");
+          return res.end();
+        }
+
         const maskedEmail = maskEmail(email);
         res.statusCode = 302;
-        res.setHeader("Location", `/login?otp_pending=1&pt=${encodeURIComponent(pendingToken)}&em=${encodeURIComponent(maskedEmail)}`);
+        res.setHeader("Location", `/login?otp_pending=1&em=${encodeURIComponent(maskedEmail)}`);
         return res.end();
       }
 
@@ -173,6 +238,7 @@ module.exports = async function handler(req, res) {
 
     if (action === "logout") {
       clearSessionCookie(res);
+      clearPendingCookie(res);
       return sendJson(res, 200, { ok: true });
     }
 
@@ -293,7 +359,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "verify-otp") {
-      const pendingToken = String(body.pendingToken || "").trim();
+      const cookies = parseCookies(req);
+      const pendingToken = String(body.pendingToken || cookies["rt_pending_token"] || "").trim();
       const otpCode = String(body.otp || body.code || "").trim();
 
       if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." });
@@ -319,7 +386,8 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // OTP passed — issue the real session
+      // Clear pending token cookie & issue the real session
+      clearPendingCookie(res);
       const remember = Boolean(payload.remember);
       const sessionToken = signToken(
         { uid: user.id, role: user.role },
@@ -337,7 +405,8 @@ module.exports = async function handler(req, res) {
     }
 
     if (action === "resend-otp") {
-      const pendingToken = String(body.pendingToken || "").trim();
+      const cookies = parseCookies(req);
+      const pendingToken = String(body.pendingToken || cookies["rt_pending_token"] || "").trim();
       if (!pendingToken) return sendJson(res, 400, { error: "Session expired. Please sign in again." });
 
       const payload = verifyToken(pendingToken);
@@ -370,7 +439,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-
     if (action === "verify-email") {
       const sessionUser = getSessionUser(req, db);
       const email = String(body.email || (sessionUser && sessionUser.email) || "").trim().toLowerCase();
@@ -385,8 +453,6 @@ module.exports = async function handler(req, res) {
 
       user.verified = true;
       delete user.verifyToken;
-      addNotification(db, user.id, "Email verified", "Your email address is now verified.");
-      addActivity(db, user, "Email verified", "Completed email verification");
       await saveDb(db);
 
       return sendJson(res, 200, {
@@ -395,69 +461,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (action === "resend-verification") {
-      const user = getSessionUser(req, db);
-      if (!user) return sendJson(res, 401, { error: "Authentication required." });
-      if (user.verified) return sendJson(res, 200, { message: "Email is already verified." });
-
-      const newVerifyToken = crypto.randomBytes(3).toString("hex").toUpperCase();
-      user.verifyToken = newVerifyToken;
-      addNotification(db, user.id, "New verification code", `Your new verification code is ${newVerifyToken}.`);
-      await saveDb(db);
-
-      return sendJson(res, 200, {
-        verificationCode: newVerifyToken,
-        message: "A new verification code has been generated.",
-      });
-    }
-
-    if (action === "forgot-password") {
-      const email = String(body.email || "").trim().toLowerCase();
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." });
-
-      const user = db.users.find((u) => u.email === email);
-      if (!user) {
-        return sendJson(res, 200, {
-          message: "If an account exists for this email, a password reset code has been generated.",
-        });
-      }
-
-      const resetToken = crypto.randomBytes(3).toString("hex").toUpperCase();
-      user.resetToken = resetToken;
-      user.resetExpires = Date.now() + 15 * 60 * 1000;
-      await saveDb(db);
-
-      return sendJson(res, 200, {
-        resetCode: resetToken,
-        message: "Password reset code generated (valid for 15 minutes).",
-      });
-    }
-
-    if (action === "reset-password") {
-      const email = String(body.email || "").trim().toLowerCase();
-      const code = String(body.code || "").trim().toUpperCase();
-      const newPassword = String(body.newPassword || "");
-
-      if (!/^\S+@\S+\.\S+$/.test(email)) return sendJson(res, 400, { error: "Enter a valid email address." });
-      if (newPassword.length < 6) return sendJson(res, 400, { error: "New password must be at least 6 characters." });
-
-      const user = db.users.find((u) => u.email === email);
-      if (!user || !user.resetToken || user.resetToken !== code || Date.now() > (user.resetExpires || 0)) {
-        return sendJson(res, 400, { error: "Invalid or expired reset code." });
-      }
-
-      const { salt, hash } = hashPassword(newPassword);
-      user.salt = salt;
-      user.passwordHash = hash;
-      delete user.resetToken;
-      delete user.resetExpires;
-      addActivity(db, user, "Password reset", "Reset account password");
-      await saveDb(db);
-
-      return sendJson(res, 200, { message: "Password updated. You can now log in." });
-    }
-
-    return sendJson(res, 400, { error: "Unknown auth action." });
+    return sendJson(res, 400, { error: "Invalid action." });
   } catch (err) {
     console.error("Auth API error:", err);
     return sendJson(res, 500, { error: "Internal server error." });

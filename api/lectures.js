@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const { loadDb, saveDb, addActivity } = require("./_lib/store");
-const { getSessionUser, readBody, sendJson } = require("./_lib/auth");
+const { getSessionUser, readBody, sendJson, encryptToken, decryptToken } = require("./_lib/auth");
 
 function getGoogleOauthConfig(req) {
   const proto = (req.headers && req.headers["x-forwarded-proto"] || "http").split(",")[0];
@@ -57,10 +57,14 @@ async function createGoogleMeetSpace(accessToken) {
       return { ok: false, error: data.error ? data.error.message : "Google Meet API error" };
     }
 
+    if (!data.meetingUri && !data.name) {
+      return { ok: false, error: "Google Meet API returned no meeting URI." };
+    }
+
     return {
       ok: true,
       spaceName: data.name || "",
-      meetingUri: data.meetingUri || `https://meet.google.com/${data.meetingCode || "abc-defg-hij"}`,
+      meetingUri: data.meetingUri || (data.meetingCode ? `https://meet.google.com/${data.meetingCode}` : ""),
       meetingCode: data.meetingCode || "",
     };
   } catch (err) {
@@ -78,12 +82,32 @@ module.exports = async function handler(req, res) {
     // 1. OAUTH CALLBACK ENDPOINT
     if (pathName.includes("/google/callback")) {
       const code = url.searchParams.get("code");
-      const stateUserId = url.searchParams.get("state") || "";
+      const stateToken = url.searchParams.get("state") || "";
       const oauthError = url.searchParams.get("error");
+
+      // Validate CSRF state token
+      db.oauthStates = db.oauthStates || {};
+      const stateData = db.oauthStates[stateToken];
+      delete db.oauthStates[stateToken]; // Single use token
+
+      let returnOrigin = (stateData && stateData.clientOrigin) || "";
+      if (!returnOrigin) {
+        const proto = (req.headers && req.headers["x-forwarded-proto"] || "http").split(",")[0];
+        const host = (req.headers && req.headers.host) || "localhost:4000";
+        returnOrigin = `${proto}://${host}`;
+      }
+
+      if (!stateData || (Date.now() - stateData.createdAt > 10 * 60 * 1000)) {
+        res.statusCode = 302;
+        res.setHeader("Location", `${returnOrigin}/?google_error=${encodeURIComponent("invalid_state")}`);
+        await saveDb(db);
+        return res.end();
+      }
 
       if (oauthError || !code) {
         res.statusCode = 302;
-        res.setHeader("Location", `http://localhost:8081/?google_error=${encodeURIComponent(oauthError || "access_denied")}`);
+        res.setHeader("Location", `${returnOrigin}/?google_error=${encodeURIComponent(oauthError || "access_denied")}`);
+        await saveDb(db);
         return res.end();
       }
 
@@ -103,19 +127,29 @@ module.exports = async function handler(req, res) {
       const tokenData = await tokenRes.json();
       if (!tokenRes.ok || !tokenData.access_token) {
         res.statusCode = 302;
-        res.setHeader("Location", "http://localhost:8081/?google_error=token_exchange_failed");
+        res.setHeader("Location", `${returnOrigin}/?google_error=token_exchange_failed`);
+        await saveDb(db);
         return res.end();
       }
 
-      // Find user
-      const targetUser = db.users.find((u) => u.id === stateUserId || u.email === stateUserId) || db.users.find((u) => u.role === "faculty" || u.role === "admin");
-      const userId = targetUser ? targetUser.id : "usr-faculty-1";
+      // Strictly bind to the authenticated user associated with this OAuth state
+      const userId = stateData.userId;
+      const targetUser = (db.users || []).find((u) => u.id === userId);
+      if (!targetUser) {
+        res.statusCode = 302;
+        res.setHeader("Location", `${returnOrigin}/?google_error=user_not_found`);
+        await saveDb(db);
+        return res.end();
+      }
 
       db.googleTokens = db.googleTokens || {};
+      const existingToken = db.googleTokens[userId];
+      const existingRefreshToken = existingToken ? decryptToken(existingToken.refreshToken) : "";
+
       db.googleTokens[userId] = {
         userId,
-        accessToken: tokenData.access_token,
-        refreshToken: tokenData.refresh_token || (db.googleTokens[userId] && db.googleTokens[userId].refreshToken) || "",
+        accessToken: encryptToken(tokenData.access_token),
+        refreshToken: encryptToken(tokenData.refresh_token || existingRefreshToken),
         expiresAt: Date.now() + (tokenData.expires_in || 3600) * 1000,
         updatedAt: new Date().toISOString(),
       };
@@ -123,7 +157,7 @@ module.exports = async function handler(req, res) {
       await saveDb(db);
 
       res.statusCode = 302;
-      res.setHeader("Location", "http://localhost:8081/?google_connected=1");
+      res.setHeader("Location", `${returnOrigin}/?google_connected=1`);
       return res.end();
     }
 
@@ -142,14 +176,25 @@ module.exports = async function handler(req, res) {
     // 3. GET GOOGLE OAUTH AUTH URL
     if (req.method === "GET" && (url.searchParams.get("action") === "google-auth-url" || pathName.includes("/google/auth-url"))) {
       const user = getSessionUser(req, db);
-      const userId = user ? user.id : "usr-faculty-1";
+      if (!user) return sendJson(res, 401, { error: "Authentication required to connect Google Account." });
 
       if (!oauthConfig.configured) {
         return sendJson(res, 400, {
-          error: "Google Meet OAuth credentials not configured. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in environment variables.",
+          error: "Google Meet OAuth credentials not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in environment variables.",
           configured: false,
         });
       }
+
+      const clientOrigin = req.headers && req.headers.origin ? req.headers.origin : "";
+      const stateToken = crypto.randomBytes(24).toString("hex");
+
+      db.oauthStates = db.oauthStates || {};
+      db.oauthStates[stateToken] = {
+        userId: user.id,
+        clientOrigin,
+        createdAt: Date.now(),
+      };
+      await saveDb(db);
 
       const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
       authUrl.searchParams.set("client_id", oauthConfig.clientId);
@@ -158,7 +203,7 @@ module.exports = async function handler(req, res) {
       authUrl.searchParams.set("scope", "https://www.googleapis.com/auth/meetings.space.created openid email profile");
       authUrl.searchParams.set("access_type", "offline");
       authUrl.searchParams.set("prompt", "consent");
-      authUrl.searchParams.set("state", userId);
+      authUrl.searchParams.set("state", stateToken);
 
       return sendJson(res, 200, {
         authUrl: authUrl.toString(),
@@ -170,14 +215,16 @@ module.exports = async function handler(req, res) {
     if (req.method === "GET") {
       const user = getSessionUser(req, db);
       const lectures = db.liveLectures || [];
-      const userToken = user && db.googleTokens && db.googleTokens[user.id];
-      const isGoogleConnected = Boolean(userToken && userToken.accessToken);
+      const userTokenObj = user && db.googleTokens && db.googleTokens[user.id];
+      const userAccessToken = userTokenObj ? decryptToken(userTokenObj.accessToken) : "";
+      const isGoogleConnected = Boolean(userAccessToken);
 
       if (!user) {
-        // Return public scheduled lectures
+        // Unauthenticated view: return public scheduled lectures only
+        const publicLectures = lectures.filter((l) => l.status === "SCHEDULED" || l.status === "LIVE");
         return sendJson(res, 200, {
-          lectures,
-          isGoogleConnected,
+          lectures: publicLectures,
+          isGoogleConnected: false,
           oauthConfigured: oauthConfig.configured,
         });
       }
@@ -193,21 +240,22 @@ module.exports = async function handler(req, res) {
       if (user.role === "faculty") {
         const facultyLectures = lectures.filter((l) => l.faculty_id === user.id || l.faculty_name === user.name || !l.faculty_id);
         return sendJson(res, 200, {
-          lectures: facultyLectures.length > 0 ? facultyLectures : lectures,
+          lectures: facultyLectures,
           isGoogleConnected,
           oauthConfigured: oauthConfig.configured,
         });
       }
 
-      // Student view
+      // Student view: filter lectures by student course/batch or public lectures
+      const studentLectures = lectures.filter((l) => l.status === "SCHEDULED" || l.status === "LIVE");
       return sendJson(res, 200, {
-        lectures,
+        lectures: studentLectures,
         isGoogleConnected: false,
         oauthConfigured: oauthConfig.configured,
       });
     }
 
-    // 5. CREATE SCHEDULED LIVE LECTURE WITH GOOGLE MEET API
+    // 5. CREATE SCHEDULED LIVE LECTURE WITH REAL GOOGLE MEET API ONLY
     if (req.method === "POST") {
       const user = getSessionUser(req, db);
       if (!user || (user.role !== "faculty" && user.role !== "admin")) {
@@ -225,38 +273,53 @@ module.exports = async function handler(req, res) {
 
       if (!title) return sendJson(res, 400, { error: "Please enter a lecture title." });
 
-      // Check stored Google OAuth token
-      let userToken = db.googleTokens && db.googleTokens[user.id];
-      let meetingUrl = "";
-      let spaceName = "";
-      let meetError = "";
+      // Retrieve stored Google OAuth token
+      let userTokenObj = db.googleTokens && db.googleTokens[user.id];
+      if (!userTokenObj) {
+        return sendJson(res, 400, {
+          error: "Google account not connected. Please connect your Google account via OAuth in the Faculty Portal before scheduling a live lecture.",
+          isGoogleConnected: false,
+        });
+      }
 
-      if (userToken) {
-        // Refresh token if expired
-        if (Date.now() >= userToken.expiresAt && userToken.refreshToken) {
-          const refreshed = await refreshAccessToken(userToken.refreshToken, oauthConfig);
-          if (refreshed) {
-            userToken.accessToken = refreshed.accessToken;
-            userToken.expiresAt = refreshed.expiresAt;
-            db.googleTokens[user.id] = userToken;
-            await saveDb(db);
-          }
-        }
+      let accessToken = decryptToken(userTokenObj.accessToken);
+      let refreshToken = decryptToken(userTokenObj.refreshToken);
 
-        // Call Google Meet REST API v2
-        const meetRes = await createGoogleMeetSpace(userToken.accessToken);
-        if (meetRes.ok) {
-          meetingUrl = meetRes.meetingUri;
-          spaceName = meetRes.spaceName;
+      if (!accessToken && !refreshToken) {
+        return sendJson(res, 400, {
+          error: "No valid Google OAuth tokens found. Please connect your Google account.",
+          isGoogleConnected: false,
+        });
+      }
+
+      // Refresh token if expired
+      if ((!accessToken || Date.now() >= userTokenObj.expiresAt) && refreshToken) {
+        const refreshed = await refreshAccessToken(refreshToken, oauthConfig);
+        if (refreshed) {
+          accessToken = refreshed.accessToken;
+          userTokenObj.accessToken = encryptToken(refreshed.accessToken);
+          userTokenObj.expiresAt = refreshed.expiresAt;
+          userTokenObj.updatedAt = new Date().toISOString();
+          db.googleTokens[user.id] = userTokenObj;
+          await saveDb(db);
         } else {
-          meetError = meetRes.error;
+          // Token refresh failed or revoked by Google
+          delete db.googleTokens[user.id];
+          await saveDb(db);
+          return sendJson(res, 401, {
+            error: "Google authorization expired or was revoked. Please reconnect your Google account.",
+            isGoogleConnected: false,
+          });
         }
       }
 
-      // Fallback direct Google Meet space link if OAuth is unconfigured or in dev mode
-      if (!meetingUrl) {
-        const randomCode = crypto.randomBytes(4).toString("hex").slice(0, 3) + "-" + crypto.randomBytes(4).toString("hex").slice(0, 4) + "-" + crypto.randomBytes(4).toString("hex").slice(0, 3);
-        meetingUrl = `https://meet.google.com/${randomCode}`;
+      // Call real Google Meet REST API v2
+      const meetRes = await createGoogleMeetSpace(accessToken);
+      if (!meetRes.ok || !meetRes.meetingUri) {
+        return sendJson(res, 400, {
+          error: `Google Meet API failure: ${meetRes.error || "Failed to generate meeting space"}`,
+          googleMeetError: meetRes.error || "Space creation failed",
+        });
       }
 
       const newLecture = {
@@ -268,8 +331,8 @@ module.exports = async function handler(req, res) {
         faculty_id: user.id,
         faculty_name: user.name || user.email,
         meeting_provider: "google_meet",
-        google_meet_space_name: spaceName,
-        meeting_url: meetingUrl,
+        google_meet_space_name: meetRes.spaceName,
+        meeting_url: meetRes.meetingUri,
         scheduled_start: `${date} ${startTime}`,
         duration_minutes: duration,
         status: "SCHEDULED",
@@ -283,7 +346,6 @@ module.exports = async function handler(req, res) {
 
       return sendJson(res, 201, {
         lecture: newLecture,
-        googleMeetError: meetError || null,
         message: "Live lecture scheduled successfully with Google Meet link.",
       });
     }
@@ -299,6 +361,11 @@ module.exports = async function handler(req, res) {
 
       const lecture = (db.liveLectures || []).find((l) => l.id === lectureId);
       if (!lecture) return sendJson(res, 404, { error: "Lecture not found." });
+
+      // Ownership permission check: Admins can edit any; Faculty can edit only their own
+      if (user.role !== "admin" && lecture.faculty_id !== user.id) {
+        return sendJson(res, 403, { error: "You can only edit your own lectures." });
+      }
 
       if (newStatus && ["SCHEDULED", "LIVE", "COMPLETED", "CANCELLED", "FAILED"].includes(newStatus)) {
         lecture.status = newStatus;
@@ -322,6 +389,11 @@ module.exports = async function handler(req, res) {
 
       const idx = (db.liveLectures || []).findIndex((l) => l.id === lectureId);
       if (idx < 0) return sendJson(res, 404, { error: "Lecture not found." });
+
+      // Ownership check
+      if (user.role !== "admin" && db.liveLectures[idx].faculty_id !== user.id) {
+        return sendJson(res, 403, { error: "You can only cancel your own lectures." });
+      }
 
       db.liveLectures[idx].status = "CANCELLED";
       await saveDb(db);

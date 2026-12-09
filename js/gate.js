@@ -724,8 +724,26 @@
       openAuthScreen("otp", "");
     }
 
+    if (params.get("oauth_error")) {
+      const errType = params.get("oauth_error");
+      let errMsg = "Google authentication failed. Please try again.";
+      if (errType === "cancelled") errMsg = "Google sign-in was cancelled.";
+      else if (errType === "invalid_state") errMsg = "Security validation failed. Please try signing in again.";
+      else if (errType === "google_token_failed") errMsg = "Google authentication token exchange failed.";
+      else if (errType === "google_no_email") errMsg = "Google account did not provide a valid email address.";
+      else if (errType === "unverified_email") errMsg = "Google account email address is not verified.";
+
+      openAuthScreen("login", errMsg);
+      history.replaceState({}, "", window.location.pathname);
+    }
+
     if (params.get("otp_error")) {
-      openAuthScreen("login", "Verification failed. Please try signing in again.");
+      const errType = params.get("otp_error");
+      const retrySec = params.get("retry") || "60";
+      let errMsg = "Verification failed. Please try signing in again.";
+      if (errType === "rate_limited") errMsg = `Too many verification attempts. Please wait ${retrySec} seconds.`;
+
+      openAuthScreen("login", errMsg);
       history.replaceState({}, "", window.location.pathname);
     }
 

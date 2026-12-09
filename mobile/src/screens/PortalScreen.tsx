@@ -256,11 +256,26 @@ export default function PortalScreen() {
 
       // Fetch courses
       const fetchedCourses = await apiService.getCourses();
-      if (fetchedCourses && fetchedCourses.length > 0) {
+      if (Array.isArray(fetchedCourses) && fetchedCourses.length > 0) {
         setCoursesCatalog((prev) => {
-          const merged = [...fetchedCourses, ...prev];
+          const prevList = Array.isArray(prev) ? prev : [];
+          const merged = [...fetchedCourses, ...prevList];
           const uniqueMap = new Map();
-          merged.forEach((item) => uniqueMap.set(item.id || item.slug || item.title, item));
+          merged.forEach((item, idx) => {
+            if (!item) return;
+            const normalizedId = String(item.id || item.slug || item.title || item.name || `course-${idx}`);
+            const normalizedTitle = String(item.title || item.name || item.slug || 'Untitled Course');
+            const normalizedObj = {
+              ...item,
+              id: normalizedId,
+              title: normalizedTitle,
+              category: String(item.category || 'AEC'),
+              description: String(item.description || ''),
+              duration: String(item.duration || '3 Months / 120 Hours'),
+              status: String(item.status || 'Published'),
+            };
+            uniqueMap.set(normalizedId, normalizedObj);
+          });
           return Array.from(uniqueMap.values());
         });
       }
@@ -442,6 +457,14 @@ export default function PortalScreen() {
       return;
     }
 
+    if (!isGoogleConnected) {
+      Alert.alert(
+        'Google OAuth Required',
+        'Your Google Account is not connected. Please click "Connect Google Account (OAuth 2.0)" to authorize Google Meet space creation before scheduling.'
+      );
+      return;
+    }
+
     try {
       const res: any = await apiService.createLecture({
         title: lectureTitle,
@@ -461,9 +484,13 @@ export default function PortalScreen() {
           'Live Lecture Scheduled',
           `Success! Google Meet link generated:\n${res.lecture.meeting_url}\n\nEnrolled students can now view and join this live meeting directly from their student dashboard.`
         );
+      } else if (res && res.error) {
+        Alert.alert('Google Meet Scheduling Error', res.error);
+      } else {
+        Alert.alert('Error', 'Could not schedule live lecture. Please check Google OAuth connection.');
       }
-    } catch (err) {
-      Alert.alert('Error', 'Could not schedule live lecture.');
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not schedule live lecture.');
     }
   };
 
@@ -1288,15 +1315,15 @@ export default function PortalScreen() {
 
           {adminTab === 'courses' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Courses &amp; Batches Management</Text>
-              {batchesList.map(b => <View key={b.id} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text><Text style={styles.itemSub}>Course: {b.course}</Text></View>)}
+              {batchesList.map((b, idx) => <View key={b.id ? `adm-b-${b.id}` : `adm-b-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{b.name}</Text><Text style={styles.itemSub}>Course: {b.course}</Text></View>)}
             </View>
           )}
           {adminTab === 'enrolments' && <View style={styles.card}><Text style={styles.sectionHeading}>Enrolment Requests</Text><Text style={styles.itemText}>No pending enrolment requests.</Text></View>}
           {adminTab === 'materials' && (
             <View style={styles.card}>
               <Text style={styles.sectionHeading}>Study Materials Moderation ({materialsList.length})</Text>
-              {materialsList.map(m => (
-                <View key={m.id} style={styles.itemRow}>
+              {materialsList.map((m, idx) => (
+                <View key={m.id ? `adm-mat-${m.id}` : `adm-mat-${idx}`} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>📖 {m.title}</Text>
                   <Text style={styles.itemSub}>Course: {m.course} · Format: {m.type}</Text>
                   {m.fileName ? <Text style={styles.itemDesc}>📄 File: {m.fileName}</Text> : null}
@@ -1305,9 +1332,9 @@ export default function PortalScreen() {
               ))}
             </View>
           )}
-          {adminTab === 'assignments' && <View style={styles.card}><Text style={styles.sectionHeading}>Assignments &amp; Grades Audit</Text>{assignmentsList.map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>Status: {a.status}</Text></View>)}</View>}
-          {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
-          {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
+          {adminTab === 'assignments' && <View style={styles.card}><Text style={styles.sectionHeading}>Assignments &amp; Grades Audit</Text>{assignmentsList.map((a, idx) => <View key={a.id ? `adm-ass-${a.id}` : `adm-ass-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>Status: {a.status}</Text></View>)}</View>}
+          {adminTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Platform Quizzes</Text>{quizzesList.map((q, idx) => <View key={q.id ? `adm-qz-${q.id}` : `adm-qz-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
+          {adminTab === 'certificates' && <View style={styles.card}><Text style={styles.sectionHeading}>Certificates Management</Text>{certificatesList.map((c, idx) => <View key={c.id ? `adm-cert-${c.id}` : `adm-cert-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text></View>)}</View>}
           {adminTab === 'payments' && <View style={styles.card}><Text style={styles.sectionHeading}>Payments &amp; Refunds</Text><Text style={styles.itemText}>Verified Payment Records Overview</Text></View>}
           {adminTab === 'announcements' && (
             <View style={styles.card}>
@@ -1315,7 +1342,7 @@ export default function PortalScreen() {
               <TextInput style={styles.input} placeholder="Announcement Title" value={newAnnouncementTitle} onChangeText={setNewAnnouncementTitle} />
               <TextInput style={[styles.input, {height:70}]} placeholder="Announcement message..." multiline value={newAnnouncementText} onChangeText={setNewAnnouncementText} />
               <TouchableOpacity style={styles.button} onPress={handlePostAnnouncement}><Text style={styles.buttonText}>Publish Broadcast</Text></TouchableOpacity>
-              {announcementsList.map(an => <View key={an.id} style={styles.itemRow}><Text style={styles.itemTitle}>{an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}
+              {announcementsList.map((an, idx) => <View key={an.id ? `adm-ann-${an.id}` : `adm-ann-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{an.title}</Text><Text style={styles.itemText}>{an.content}</Text></View>)}
             </View>
           )}
 
@@ -1325,8 +1352,8 @@ export default function PortalScreen() {
               <Text style={styles.sectionHeading}>Help Requests &amp; Support Tickets ({supportTickets.length})</Text>
               <Text style={styles.subtitle}>All queries submitted by Faculty members and Students appear here in real time so that Administrators can review details, update ticket status, and reach out directly.</Text>
 
-              {supportTickets.map((t) => (
-                <View key={t.id} style={styles.itemRow}>
+              {supportTickets.map((t, idx) => (
+                <View key={t.id ? `adm-t-${t.id}` : `adm-t-${idx}`} style={styles.itemRow}>
                   <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6}}>
                     <Text style={styles.itemTitle}>{t.subject}</Text>
                     <View style={[styles.statusBadge, t.status === 'Open' ? styles.statusOpen : t.status === 'In Progress' ? styles.statusProgress : styles.statusResolved]}>
@@ -1636,17 +1663,22 @@ export default function PortalScreen() {
 
               <Text style={styles.label}>Select Target Course:</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
-                {coursesCatalog.map((c, idx) => (
-                  <TouchableOpacity
-                    key={c.id ? `fac-lec-c-${c.id}` : `fac-lec-c-${idx}`}
-                    style={[styles.courseChip, selectedCourseForLecture === c.title && styles.courseChipActive]}
-                    onPress={() => setSelectedCourseForLecture(c.title)}
-                  >
-                    <Text style={[styles.courseChipText, selectedCourseForLecture === c.title && styles.courseChipTextActive]}>
-                      {c.title}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {(Array.isArray(coursesCatalog) ? coursesCatalog : []).map((c, idx) => {
+                  const courseId = c?.id || c?.slug || `c-${idx}`;
+                  const courseTitle = c?.title || c?.name || 'Untitled Course';
+                  const isActive = selectedCourseForLecture === courseTitle;
+                  return (
+                    <TouchableOpacity
+                      key={`fac-lec-c-${courseId}`}
+                      style={[styles.courseChip, isActive && styles.courseChipActive]}
+                      onPress={() => setSelectedCourseForLecture(courseTitle)}
+                    >
+                      <Text style={[styles.courseChipText, isActive && styles.courseChipTextActive]}>
+                        {courseTitle}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
 
               <Text style={styles.label}>Select Assigned Batch:</Text>
@@ -1730,17 +1762,22 @@ export default function PortalScreen() {
 
               <Text style={styles.label}>Select Target Course:</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
-                {coursesCatalog.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[styles.courseChip, selectedCourseForMaterial === c.title && styles.courseChipActive]}
-                    onPress={() => setSelectedCourseForMaterial(c.title)}
-                  >
-                    <Text style={[styles.courseChipText, selectedCourseForMaterial === c.title && styles.courseChipTextActive]}>
-                      {c.title}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {(Array.isArray(coursesCatalog) ? coursesCatalog : []).map((c, idx) => {
+                  const courseId = c?.id || c?.slug || `c-${idx}`;
+                  const courseTitle = c?.title || c?.name || 'Untitled Course';
+                  const isActive = selectedCourseForMaterial === courseTitle;
+                  return (
+                    <TouchableOpacity
+                      key={`fac-mat-c-${courseId}`}
+                      style={[styles.courseChip, isActive && styles.courseChipActive]}
+                      onPress={() => setSelectedCourseForMaterial(courseTitle)}
+                    >
+                      <Text style={[styles.courseChipText, isActive && styles.courseChipTextActive]}>
+                        {courseTitle}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
 
               <Text style={styles.label}>Attach Document / File / Image (All Formats):</Text>
@@ -1764,8 +1801,8 @@ export default function PortalScreen() {
               </TouchableOpacity>
 
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Published Study Materials ({materialsList.length})</Text>
-              {materialsList.map((m) => (
-                <View key={m.id} style={styles.itemRow}>
+              {materialsList.map((m, idx) => (
+                <View key={m.id ? `mat-${m.id}` : `mat-${idx}`} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>📖 {m.title}</Text>
                   <Text style={styles.itemSub}>Target Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{m.course}</Text> · Format: {m.type}</Text>
                   {m.fileName ? <Text style={styles.itemDesc}>📄 File: {m.fileName}</Text> : null}
@@ -1792,17 +1829,22 @@ export default function PortalScreen() {
               />
               <Text style={styles.label}>Select Target Course:</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{marginBottom: 12}}>
-                {coursesCatalog.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[styles.courseChip, selectedCourseForAssignment === c.title && styles.courseChipActive]}
-                    onPress={() => setSelectedCourseForAssignment(c.title)}
-                  >
-                    <Text style={[styles.courseChipText, selectedCourseForAssignment === c.title && styles.courseChipTextActive]}>
-                      {c.title}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {(Array.isArray(coursesCatalog) ? coursesCatalog : []).map((c, idx) => {
+                  const courseId = c?.id || c?.slug || `c-${idx}`;
+                  const courseTitle = c?.title || c?.name || 'Untitled Course';
+                  const isActive = selectedCourseForAssignment === courseTitle;
+                  return (
+                    <TouchableOpacity
+                      key={`fac-ass-c-${courseId}`}
+                      style={[styles.courseChip, isActive && styles.courseChipActive]}
+                      onPress={() => setSelectedCourseForAssignment(courseTitle)}
+                    >
+                      <Text style={[styles.courseChipText, isActive && styles.courseChipTextActive]}>
+                        {courseTitle}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
 
               <Text style={styles.label}>Attach Reference File / Documents / Images (All Formats):</Text>
@@ -1841,10 +1883,10 @@ export default function PortalScreen() {
 
           {facultyTab === 'submissions' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Student Submissions Review Queue</Text>
-              {assignmentsList.filter(a => a.submissionFile).map(a => <View key={a.id} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>File: {a.submissionFile}</Text></View>)}
+              {assignmentsList.filter(a => a.submissionFile).map((a, idx) => <View key={a.id ? `fac-sub-${a.id}` : `fac-sub-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{a.title}</Text><Text style={styles.itemSub}>File: {a.submissionFile}</Text></View>)}
             </View>
           )}
-          {facultyTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map(q => <View key={q.id} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
+          {facultyTab === 'quizzes' && <View style={styles.card}><Text style={styles.sectionHeading}>Quizzes</Text>{quizzesList.map((q, idx) => <View key={q.id ? `fac-qz-${q.id}` : `fac-qz-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{q.title}</Text></View>)}</View>}
 
           {/* FACULTY ANNOUNCEMENTS TAB */}
           {facultyTab === 'announcements' && (
@@ -1868,8 +1910,8 @@ export default function PortalScreen() {
               </TouchableOpacity>
 
               <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Recent Announcements ({announcementsList.length})</Text>
-              {announcementsList.map(an => (
-                <View key={an.id} style={styles.itemRow}>
+              {announcementsList.map((an, idx) => (
+                <View key={an.id ? `fac-ann-${an.id}` : `fac-ann-${idx}`} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>📢 {an.title}</Text>
                   <Text style={styles.itemSub}>Date: {an.date}</Text>
                   <Text style={styles.itemText}>{an.content}</Text>
@@ -1969,7 +2011,7 @@ export default function PortalScreen() {
           {studentTab === 'myCourses' && <View style={styles.card}><Text style={styles.sectionHeading}>My Courses</Text><Text style={styles.itemText}>• Autodesk AutoCAD 2D &amp; 3D\n• Revit Architecture BIM</Text></View>}
           {studentTab === 'browseCourses' && (
             <View style={styles.card}><Text style={styles.sectionHeading}>Browse Courses</Text>
-              {coursesCatalog.map(c => <View key={c.id} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text><TouchableOpacity style={styles.enrolBtn} onPress={() => handleEnrolCourse(c.title)}><Text style={styles.enrolBtnText}>Enrol</Text></TouchableOpacity></View>)}
+              {coursesCatalog.map((c, idx) => <View key={c.id ? `stu-c-${c.id}` : `stu-c-${idx}`} style={styles.itemRow}><Text style={styles.itemTitle}>{c.title}</Text><TouchableOpacity style={styles.enrolBtn} onPress={() => handleEnrolCourse(c.title)}><Text style={styles.enrolBtnText}>Enrol</Text></TouchableOpacity></View>)}
             </View>
           )}
 
@@ -1979,8 +2021,8 @@ export default function PortalScreen() {
               <Text style={styles.sectionHeading}>Live Lectures &amp; Google Meet Sessions ({liveLecturesList.length})</Text>
               <Text style={styles.subtitle}>Join live video sessions scheduled for your enrolled courses. Click "Join Google Meet Live" to launch the video meeting in a new window.</Text>
 
-              {liveLecturesList.map((lec) => (
-                <View key={lec.id} style={styles.itemRow}>
+              {liveLecturesList.map((lec, idx) => (
+                <View key={lec.id ? `stu-lec-${lec.id}` : `stu-lec-${idx}`} style={styles.itemRow}>
                   <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4}}>
                     <Text style={styles.itemTitle}>📹 {lec.title}</Text>
                     <View style={[styles.statusBadge, lec.status === 'SCHEDULED' ? styles.statusProgress : lec.status === 'LIVE' ? styles.statusOpen : styles.statusResolved]}>
@@ -2014,8 +2056,8 @@ export default function PortalScreen() {
               <Text style={styles.sectionHeading}>Course Study Materials ({materialsList.length})</Text>
               <Text style={styles.subtitle}>Access and download course documents, reference guides, slides, and external links uploaded by your instructors.</Text>
 
-              {materialsList.map((m) => (
-                <View key={m.id} style={styles.itemRow}>
+              {materialsList.map((m, idx) => (
+                <View key={m.id ? `stu-mat-${m.id}` : `stu-mat-${idx}`} style={styles.itemRow}>
                   <Text style={styles.itemTitle}>📖 {m.title}</Text>
                   <Text style={styles.itemSub}>Course: <Text style={{fontWeight:'bold', color:Colors.primary}}>{m.course}</Text> · Format: {m.type}</Text>
 

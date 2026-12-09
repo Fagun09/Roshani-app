@@ -1260,6 +1260,21 @@ async function supabaseSet(db) {
       else console.error("Supabase roshani_live_lectures sync error:", errL.message);
     }
 
+    if (db.googleTokens && typeof db.googleTokens === "object" && Object.keys(db.googleTokens).length > 0) {
+      const tokenRows = Object.values(db.googleTokens).map((t) => ({
+        user_id: String(t.userId || ""),
+        access_token: String(t.accessToken || ""),
+        refresh_token: String(t.refreshToken || ""),
+        expires_at: new Date(t.expiresAt || Date.now() + 3600000).toISOString(),
+        updated_at: t.updatedAt || new Date().toISOString(),
+      })).filter((t) => Boolean(t.user_id && t.access_token));
+      if (tokenRows.length > 0) {
+        const { error: errGT } = await supabaseClient.from("roshani_google_tokens").upsert(tokenRows, { onConflict: "user_id" });
+        if (!errGT) statusReport.googleTokens = true;
+        else console.warn("Supabase roshani_google_tokens sync notice:", errGT.message);
+      }
+    }
+
     return statusReport;
   } catch (e) {
     console.error("Supabase global set catch:", e.message);
