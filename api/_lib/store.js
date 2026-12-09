@@ -1206,7 +1206,7 @@ async function supabaseSet(db) {
       }));
       const { error: errE } = await supabaseClient.from("roshani_enquiries").upsert(enqRows);
       if (!errE) statusReport.enquiries = true;
-      else console.warn("Supabase roshani_enquiries sync notice:", errE.message);
+      else console.error("Supabase roshani_enquiries sync error:", errE.message);
     }
 
     if (Array.isArray(db.studyMaterials) && db.studyMaterials.length > 0) {
