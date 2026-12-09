@@ -60,7 +60,8 @@ module.exports = async function handler(req, res) {
         }
 
         if (!code) {
-          const stateToken = signOauthState({ provider: "google" });
+          const clientOrigin = (req.headers && (req.headers.origin || req.headers.referer)) ? (req.headers.origin || req.headers.referer).replace(/\/+$/, '') : "";
+          const stateToken = signOauthState({ provider: "google", clientOrigin });
           const secure = process.env.VERCEL ? "; Secure" : "";
           res.setHeader("Set-Cookie", `rt_oauth_state=${encodeURIComponent(stateToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
 
@@ -88,9 +89,16 @@ module.exports = async function handler(req, res) {
         const payloadParam = verifyOauthState(stateParam);
         const payloadCookie = verifyOauthState(cookieState);
 
+        let returnOrigin = (payloadParam && payloadParam.clientOrigin) || (payloadCookie && payloadCookie.clientOrigin) || "";
+        if (!returnOrigin) {
+          const proto = (req.headers["x-forwarded-proto"] || "http").split(",")[0];
+          const host = req.headers.host || "localhost:4000";
+          returnOrigin = `${proto}://${host}`;
+        }
+
         if (!payloadParam || !payloadCookie || stateParam !== cookieState) {
           res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=invalid_state");
+          res.setHeader("Location", `${returnOrigin}/?oauth_error=invalid_state`);
           return res.end();
         }
 
@@ -108,7 +116,7 @@ module.exports = async function handler(req, res) {
         const tokenData = await tokenRes.json();
         if (!tokenRes.ok || !tokenData.access_token) {
           res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=google_token_failed");
+          res.setHeader("Location", `${returnOrigin}/?oauth_error=google_token_failed`);
           return res.end();
         }
 
@@ -122,13 +130,13 @@ module.exports = async function handler(req, res) {
 
         if (!email) {
           res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=google_no_email");
+          res.setHeader("Location", `${returnOrigin}/?oauth_error=google_no_email`);
           return res.end();
         }
 
         if (emailVerified === false) {
           res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=unverified_email");
+          res.setHeader("Location", `${returnOrigin}/?oauth_error=unverified_email`);
           return res.end();
         }
 
@@ -138,7 +146,7 @@ module.exports = async function handler(req, res) {
 
         if (userBySub && userByEmail && userBySub.id !== userByEmail.id) {
           res.statusCode = 302;
-          res.setHeader("Location", "/login?oauth_error=account_conflict");
+          res.setHeader("Location", `${returnOrigin}/?oauth_error=account_conflict`);
           return res.end();
         }
 
@@ -178,7 +186,7 @@ module.exports = async function handler(req, res) {
         if (otpResult.rateLimited) {
           clearPendingCookie(res);
           res.statusCode = 302;
-          res.setHeader("Location", `/login?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
+          res.setHeader("Location", `${returnOrigin}/?otp_error=rate_limited&retry=${otpResult.retryAfterSeconds}`);
           return res.end();
         }
 
@@ -194,13 +202,13 @@ module.exports = async function handler(req, res) {
         if (!mailSent && process.env.NODE_ENV === "production") {
           clearPendingCookie(res);
           res.statusCode = 302;
-          res.setHeader("Location", "/login?otp_error=delivery_failed");
+          res.setHeader("Location", `${returnOrigin}/?otp_error=delivery_failed`);
           return res.end();
         }
 
         const maskedEmail = maskEmail(email);
         res.statusCode = 302;
-        res.setHeader("Location", `/login?otp_pending=1&em=${encodeURIComponent(maskedEmail)}`);
+        res.setHeader("Location", `${returnOrigin}/?otp_pending=1&em=${encodeURIComponent(maskedEmail)}`);
         return res.end();
       }
 

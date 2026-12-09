@@ -282,6 +282,11 @@
           <button class="auth-submit" type="submit">Create Account</button>
         </form>
         <p class="auth-p">Already have an account? <button type="button" class="auth-link" data-gview="login">Sign In</button></p>
+        <div class="auth-divider">Or Sign Up With</div>
+        <div class="auth-social-row">
+          <button type="button" class="auth-social-btn" data-oauth="google">${ICON_GOOGLE} Sign Up with Google</button>
+          <button type="button" class="auth-social-btn" data-oauth="apple">${ICON_APPLE} Apple</button>
+        </div>
       `;
     } else if (currentView === "forgot") {
       bodyHtml = `

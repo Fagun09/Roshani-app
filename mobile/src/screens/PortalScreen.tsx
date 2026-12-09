@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Colors } from '../styles/theme';
 import { COURSES } from '../data/courses';
-import { apiService } from '../services/api';
+import { API_BASE_URL, apiService } from '../services/api';
 
 export default function PortalScreen() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -410,6 +410,11 @@ export default function PortalScreen() {
 
     setRole('student');
     setIsLoggedIn(true);
+  };
+
+  const handleGoogleLogin = () => {
+    const oauthUrl = `${API_BASE_URL}/auth?provider=google`;
+    Linking.openURL(oauthUrl);
   };
 
   const handleLogout = async () => {
@@ -1013,6 +1018,22 @@ export default function PortalScreen() {
 
           <TouchableOpacity style={styles.button} onPress={handleLogin}>
             <Text style={styles.buttonText}>Log In to Portal</Text>
+          </TouchableOpacity>
+
+          <View style={{ marginVertical: 10, alignItems: 'center' }}>
+            <Text style={{ fontSize: 12, color: Colors.muted, fontWeight: '600' }}>────── OR ──────</Text>
+          </View>
+
+          <TouchableOpacity
+            style={[styles.button, { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#dadce0', marginBottom: 16 }]}
+            onPress={handleGoogleLogin}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ fontSize: 16, marginRight: 8 }}>🌐</Text>
+              <Text style={[styles.buttonText, { color: '#3c4043', fontWeight: 'bold' }]}>
+                Continue with Google
+              </Text>
+            </View>
           </TouchableOpacity>
 
           <View style={styles.credentialsBox}>
